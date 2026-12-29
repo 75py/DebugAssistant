@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nagopy.android.debugassistant.BuildConfig
 import com.nagopy.android.debugassistant.R
+import com.nagopy.android.debugassistant.requestAgeSignal
 import com.nagopy.android.debugassistant.ui.theme.DebugAssistantTheme
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
@@ -54,6 +55,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) {
+            requestAgeSignal(this)
+        }
         setContent {
             DebugAssistantTheme {
                 val state = mainViewModel.viewModelState.collectAsState().value
@@ -71,6 +75,7 @@ class MainActivity : ComponentActivity() {
                         onProxySwitchClicked = { mainViewModel.onProxySwitchClicked(it) },
                         onAdbSwitchClicked = { mainViewModel.onAdbSwitchClicked(it) },
                         onHowToUseButtonClicked = { mainViewModel.onHowToUseButtonClicked() },
+                        onPrivacyPolicyButtonClicked = { mainViewModel.onPrivacyPolicyButtonClicked() },
                         onLicensesButtonClicked = { mainViewModel.onLicensesButtonClicked() },
                     )
                 }
@@ -131,6 +136,7 @@ fun DefaultPreview() {
                 onProxySwitchClicked = {},
                 onAdbSwitchClicked = {},
                 onHowToUseButtonClicked = {},
+                onPrivacyPolicyButtonClicked = {},
                 onLicensesButtonClicked = {},
             )
         }
@@ -151,6 +157,7 @@ fun MainScreen(
     onProxySwitchClicked: (Boolean) -> Unit,
     onAdbSwitchClicked: (Boolean) -> Unit,
     onHowToUseButtonClicked: () -> Unit,
+    onPrivacyPolicyButtonClicked: () -> Unit,
     onLicensesButtonClicked: () -> Unit,
 ) {
     Column(
@@ -186,6 +193,7 @@ fun MainScreen(
 
         AboutSection(
             onHowToUseButtonClicked = onHowToUseButtonClicked,
+            onPrivacyPolicyButtonClicked = onPrivacyPolicyButtonClicked,
             onLicensesButtonClicked = onLicensesButtonClicked,
         )
     }
@@ -358,6 +366,7 @@ fun AdbSwitch(enabled: Boolean, checked: Boolean, onCheckedChange: (Boolean) -> 
 @Composable
 fun AboutSection(
     onHowToUseButtonClicked: () -> Unit,
+    onPrivacyPolicyButtonClicked: () -> Unit,
     onLicensesButtonClicked: () -> Unit,
 ) {
     Column {
@@ -371,6 +380,10 @@ fun AboutSection(
 
         Button(onClick = onHowToUseButtonClicked) {
             Text(stringResource(id = R.string.how_to_use))
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Button(onClick = onPrivacyPolicyButtonClicked) {
+            Text(stringResource(id = R.string.privacy_policy))
         }
         Spacer(modifier = Modifier.height(4.dp))
         Button(onClick = onLicensesButtonClicked) {

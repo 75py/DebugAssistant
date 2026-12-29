@@ -156,6 +156,15 @@ class MainViewModel(
         }
     }
 
+    fun onPrivacyPolicyButtonClicked() {
+        getApplication<Application>().let { application ->
+            application.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://www.nagopy.com/privacy-policy/"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            )
+        }
+    }
+
     fun onLicensesButtonClicked() {
         getApplication<Application>().let { application ->
             application.startActivity(

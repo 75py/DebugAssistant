@@ -25,6 +25,14 @@
             </intent-filter>
         </activity>
 
+        <!-- The library screens need an action bar, which also keeps the list below the status bar. -->
+        <activity
+            android:name="com.google.android.gms.oss.licenses.OssLicensesMenuActivity"
+            android:theme="@style/Theme.DebugAssistant.Licenses" />
+        <activity
+            android:name="com.google.android.gms.oss.licenses.OssLicensesActivity"
+            android:theme="@style/Theme.DebugAssistant.Licenses" />
+
         <service
             android:name=".ui.tile.ProxyTileService"
             android:label="Proxy"
