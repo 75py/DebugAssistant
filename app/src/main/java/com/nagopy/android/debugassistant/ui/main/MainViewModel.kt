@@ -2,13 +2,19 @@ package com.nagopy.android.debugassistant.ui.main
 
 import android.Manifest
 import android.app.Application
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
+import android.widget.Toast
 import androidx.core.app.ShareCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.oss.licenses.OssLicensesMenuActivity
 import com.nagopy.android.debugassistant.BuildConfig
+import com.nagopy.android.debugassistant.R
 import com.nagopy.android.debugassistant.domain.model.ProxyInfo
 import com.nagopy.android.debugassistant.domain.usecase.DisableAdbUseCase
 import com.nagopy.android.debugassistant.domain.usecase.DisableProxyUseCase
@@ -148,21 +154,11 @@ class MainViewModel(
     }
 
     fun onHowToUseButtonClicked() {
-        getApplication<Application>().let { application ->
-            application.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/75py/DebugAssistant#install"))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            )
-        }
+        openUrl("https://github.com/75py/DebugAssistant#install")
     }
 
     fun onPrivacyPolicyButtonClicked() {
-        getApplication<Application>().let { application ->
-            application.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse("https://www.nagopy.com/privacy-policy/"))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            )
-        }
+        openUrl("https://www.nagopy.com/privacy-policy/")
     }
 
     fun onLicensesButtonClicked() {
@@ -171,6 +167,25 @@ class MainViewModel(
                 Intent(application, OssLicensesMenuActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             )
+        }
+    }
+
+    private fun openUrl(url: String) {
+        val application = getApplication<Application>()
+        try {
+            application.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            )
+        } catch (e: ActivityNotFoundException) {
+            Log.w("MainViewModel", "No app can open $url", e)
+            application.getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText(url, url))
+            Toast.makeText(
+                application,
+                application.getString(R.string.url_copied, url),
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 }
