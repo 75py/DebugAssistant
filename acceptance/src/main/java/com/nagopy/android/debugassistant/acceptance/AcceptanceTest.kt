@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -79,10 +80,10 @@ class AcceptanceTest {
         grantPermission()
         openApp()
         enterProxy()
-        find(By.text("Use Proxy")).click()
+        tap(By.text("Use Proxy"))
         assertProxy("10.0.2.2:8080")
         screenshot("proxy-on")
-        find(By.text("Use Proxy")).click()
+        tap(By.text("Use Proxy"))
         assertProxy(":0")
         screenshot("proxy-off")
 
@@ -104,10 +105,10 @@ class AcceptanceTest {
         val proxyTile = By.descContains("Proxy").clickable(true)
         find(proxyTile)
         screenshot("tiles")
-        find(proxyTile).click()
+        tap(proxyTile)
         assertProxy("10.0.2.2:8080")
         screenshot("tile-on")
-        find(proxyTile).click()
+        tap(proxyTile)
         assertProxy(":0")
         screenshot("tile-off")
     }
@@ -115,13 +116,15 @@ class AcceptanceTest {
     @Test
     fun linksAndLicensesOpen() {
         openApp()
-        scrollTo("Open source licenses").click()
+        scrollTo("Open source licenses")
+        tap(By.text("Open source licenses"))
         find(By.textContains("Activity"))
         screenshot("licenses")
         device.pressBack()
         catchLinks()
         for ((link, address) in listOf("How to use" to HOW_TO_USE, "Privacy policy" to PRIVACY_POLICY)) {
-            scrollTo(link).click()
+            scrollTo(link)
+            tap(By.text(link))
             assertOpensAddress(address)
             screenshot(link.replace(' ', '-'))
             device.pressBack()
@@ -132,17 +135,26 @@ class AcceptanceTest {
     fun landscapeReachesTheLastButton() {
         openApp()
         device.setOrientationLandscape()
-        val end = System.currentTimeMillis() + TIMEOUT
-        while (find(By.pkg(APP).depth(0)).visibleBounds.run { width() <= height() }) {
-            assertTrue("The app did not turn to landscape", System.currentTimeMillis() < end)
-            Thread.sleep(POLL)
-        }
+        waitForLandscape()
         find(By.pkg(APP).textContains("HTTP_PROXY"))
         screenshot("landscape")
         scrollTo("Open source licenses")
         screenshot("landscape-scrolled")
-        find(By.text("Open source licenses")).click()
+        tap(By.text("Open source licenses"))
         find(By.textContains("Activity"))
+    }
+
+    private fun waitForLandscape() {
+        val end = System.currentTimeMillis() + TIMEOUT
+        while (System.currentTimeMillis() < end) {
+            try {
+                if (find(By.pkg(APP).depth(0)).visibleBounds.run { width() > height() }) return
+            } catch (_: StaleObjectException) {
+                // The app is being drawn again for the new orientation.
+            }
+            Thread.sleep(POLL)
+        }
+        throw AssertionError("The app did not turn to landscape")
     }
 
     private fun openApp() {
@@ -189,6 +201,18 @@ class AcceptanceTest {
 
     private fun assertOpensAddress(address: String) {
         find(By.pkg(instrumentation.context.packageName).text(address))
+    }
+
+    /** Finds it again when the screen was redrawn between finding and tapping. */
+    private fun tap(selector: BySelector) {
+        repeat(3) {
+            try {
+                return find(selector).click()
+            } catch (_: StaleObjectException) {
+                device.waitForIdle()
+            }
+        }
+        find(selector).click()
     }
 
     private fun find(selector: BySelector): UiObject2 {
