@@ -290,7 +290,7 @@ class AcceptanceTest {
     private fun openTiles(tile: BySelector = PROXY_TILE) {
         repeat(3) {
             device.executeShellCommand("cmd statusbar expand-settings")
-            if (device.wait(Until.hasObject(tile), 2 * SHORT)) return
+            if (device.wait(Until.hasObject(tile), 2 * SHORT)) return Thread.sleep(SETTLE) // Tiles take no taps while the panel opens.
         }
     }
 
@@ -406,7 +406,7 @@ class AcceptanceTest {
         val STATUS_BAR = listOf(
             "enter",
             "clock -e hhmm 1200",
-            "network -e wifi show -e level 4 -e mobile hide",
+            "network -e wifi show -e level 4 -e fully true -e mobile hide",
             "battery -e level 100 -e plugged false",
             "notifications -e visible false",
         )

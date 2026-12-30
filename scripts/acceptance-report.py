@@ -105,7 +105,9 @@ def differences():
     """What changed on the screens since main: (name, share of the screen, note)."""
     from PIL import Image, ImageChops
 
-    ignored = []  # "<screenshot> <left> <top> <right> <bottom>": what changes by itself.
+    # "<screenshot> <left> <top> <right> <bottom>": what changes by itself. "*" stands for any text,
+    # and a negative number counts from the right or bottom edge.
+    ignored = []
     if (rules := module / "ignored-areas.txt").exists():
         for rule in rules.read_text().splitlines():
             if rule and not rule.startswith("#"):
@@ -130,7 +132,8 @@ def differences():
             changed = ImageChops.lighter(changed, band.point(lambda v: 255 if v else 0))
         for pattern, box in ignored:
             if fnmatch.fnmatch(name, pattern + "*"):
-                changed.paste(0, box)
+                box = [v + size if v < 0 else min(v, size) for v, size in zip(box, 2 * a.size)]
+                changed.paste(0, tuple(box))
         if not (box := changed.getbbox()):
             continue
         share = changed.histogram()[255] / (a.width * a.height)

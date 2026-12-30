@@ -59,7 +59,7 @@ def fix_status_bar():
     for demo in (
         "enter",
         "clock -e hhmm 1200",
-        "network -e wifi show -e level 4 -e mobile hide",
+        "network -e wifi show -e level 4 -e fully true -e mobile hide",
         "battery -e level 100 -e plugged false",
         "notifications -e visible false",
     ):

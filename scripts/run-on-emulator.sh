@@ -70,6 +70,7 @@ done
 "$adb" shell settings put secure long_press_timeout 5000
 # Lets the tests show the same status bar in every screenshot.
 "$adb" shell settings put global sysui_demo_allowed 1
+"$adb" shell settings put secure notification_badging 0
 # Lets the tests change the language of the device.
 "$adb" shell settings put global hidden_api_policy 1
 if ! "$@"; then
