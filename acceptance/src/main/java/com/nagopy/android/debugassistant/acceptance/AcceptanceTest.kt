@@ -104,7 +104,7 @@ class AcceptanceTest {
         screenshot("no-permission")
         device.executeShellCommand("cmd statusbar collapse")
         grantPermission()
-        device.executeShellCommand("cmd statusbar expand-settings")
+        openTiles()
         tap(PROXY_TILE)
         screenshot("no-proxy-entered")
         assertProxy("null")
@@ -157,7 +157,7 @@ class AcceptanceTest {
         openApp(fresh = false)
         find(By.pkg(APP).checkable(true).checked(true).hasDescendant(By.text("Use Proxy")))
         screenshot("app-after-the-tile")
-        device.executeShellCommand("cmd statusbar expand-settings")
+        openTiles()
         tap(PROXY_TILE)
         assertProxy(":0")
         screenshot("tile-off")
@@ -201,7 +201,7 @@ class AcceptanceTest {
 
     private fun showProxyTile() {
         device.executeShellCommand("cmd statusbar add-tile $APP/$APP.ui.tile.ProxyTileService")
-        device.executeShellCommand("cmd statusbar expand-settings")
+        openTiles()
         find(PROXY_TILE)
     }
 
@@ -286,6 +286,14 @@ class AcceptanceTest {
         return find(By.text(text))
     }
 
+    /** Android ignores the command while the panel is still closing. */
+    private fun openTiles(tile: BySelector = PROXY_TILE) {
+        repeat(3) {
+            device.executeShellCommand("cmd statusbar expand-settings")
+            if (device.wait(Until.hasObject(tile), 2 * SHORT)) return
+        }
+    }
+
     /** Makes [LinkActivity] the browser. Call it before tapping a link. */
     private fun catchLinks() = device.executeShellCommand(
         "cmd role add-role-holder android.app.role.BROWSER ${instrumentation.context.packageName}",
@@ -350,7 +358,18 @@ class AcceptanceTest {
         device.waitForIdle()
     }
 
+    /**
+     * On a busy machine, Android can ask whether to close the home app, and this covers every other screen.
+     * Only for the home app: when the tested app does not respond, the test must fail.
+     */
+    private fun letTheHomeAppContinue() {
+        if (!device.hasObject(By.text("Pixel Launcher isn't responding"))) return
+        device.findObject(By.text("Wait"))?.click()
+        device.waitForIdle()
+    }
+
     private fun find(selector: BySelector): UiObject2 {
+        letTheHomeAppContinue()
         val found = device.wait(Until.findObject(selector), TIMEOUT)
         assertNotNull("Not on the screen: $selector", found)
         return found
