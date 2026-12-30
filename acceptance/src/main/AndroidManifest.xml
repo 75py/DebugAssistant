@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- To find the launcher icon of the app under test. -->
+    <queries>
+        <package android:name="com.nagopy.android.debugassistant" />
+    </queries>
+</manifest>
