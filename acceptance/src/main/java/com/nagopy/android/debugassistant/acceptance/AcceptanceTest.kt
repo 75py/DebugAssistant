@@ -40,7 +40,7 @@ class AcceptanceTest {
             screenshot("failed")
             device.dumpWindowHierarchy(output("screen.xml"))
             output("log.txt").writeText(
-                device.executeShellCommand("logcat -d -s AgeSignal AdbDebuggingManager AdbService ActivityTaskManager AndroidRuntime"),
+                device.executeShellCommand("logcat -d -s AgeSignal ActivityTaskManager AndroidRuntime"),
             )
         }
     }
@@ -60,7 +60,6 @@ class AcceptanceTest {
     fun cleanUp() {
         device.executeShellCommand("cmd statusbar collapse")
         device.executeShellCommand("settings delete global http_proxy")
-        device.executeShellCommand("settings put global adb_enabled 1")
         device.setOrientationNatural()
         device.unfreezeRotation()
     }
@@ -113,37 +112,6 @@ class AcceptanceTest {
     }
 
     @Test
-    fun appAndTileTurnAdbOffAndOn() {
-        keepAdbRunning()
-        grantPermission()
-        openApp()
-        find(By.text("Adb")).click()
-        assertGlobal("adb_enabled", "0")
-        screenshot("app-off")
-        find(By.text("Adb")).click()
-        assertGlobal("adb_enabled", "1")
-        screenshot("app-on")
-
-        device.executeShellCommand("cmd statusbar add-tile $APP/$APP.ui.tile.AdbTileService")
-        device.executeShellCommand("cmd statusbar expand-settings")
-        val adbTile = By.descContains("Adb").clickable(true)
-        find(adbTile).click()
-        assertGlobal("adb_enabled", "0")
-        screenshot("tile-off")
-        find(adbTile).click()
-        assertGlobal("adb_enabled", "1")
-        screenshot("tile-on")
-    }
-
-    /** With wireless debugging on, turning ADB off does not cut the connection that runs this test. */
-    private fun keepAdbRunning() {
-        device.executeShellCommand("settings put global adb_wifi_enabled 1")
-        device.wait(Until.findObject(By.text("Allow")), SHORT)?.click()
-        Thread.sleep(SHORT)
-        assertGlobal("adb_wifi_enabled", "1")
-    }
-
-    @Test
     fun linksAndLicensesOpen() {
         openApp()
         scrollTo("Open source licenses").click()
@@ -186,17 +154,15 @@ class AcceptanceTest {
 
     private fun field(label: String) = find(By.clazz("android.widget.EditText").hasDescendant(By.text(label)))
 
-    private fun assertProxy(expected: String) = assertGlobal("http_proxy", expected)
-
-    private fun assertGlobal(setting: String, expected: String) {
+    private fun assertProxy(expected: String) {
         val end = System.currentTimeMillis() + TIMEOUT
         var actual: String
         do {
-            actual = device.executeShellCommand("settings get global $setting").trim()
+            actual = device.executeShellCommand("settings get global http_proxy").trim()
             if (actual == expected) return
             Thread.sleep(POLL)
         } while (System.currentTimeMillis() < end)
-        assertEquals("Settings.Global $setting", expected, actual)
+        assertEquals("Settings.Global.HTTP_PROXY", expected, actual)
     }
 
     private fun scrollTo(text: String): UiObject2 {

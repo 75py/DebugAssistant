@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Turns ADB off and on with the app and with the tile, on a running emulator.
+
+Turning ADB off cuts the connection that the tests in acceptance/ run over. So this test taps the
+screen through the emulator's own console and checks that the device really leaves and comes back.
+"""
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+
+APP = "com.nagopy.android.debugassistant"
+NAME = "appAndTileTurnAdbOffAndOn"
+DEVICE = "emulator-5554"
+ADB = os.path.join(os.environ["ANDROID_HOME"], "platform-tools", "adb")
+root = pathlib.Path(__file__).resolve().parent.parent
+output = root / "acceptance/build/outputs/adb-switch"
+shots = 0
+
+
+def adb(*args):
+    run = subprocess.run([ADB, "-s", DEVICE, *args], capture_output=True, text=True, timeout=60)
+    if run.returncode:
+        raise AssertionError(f"adb {' '.join(args)}: {run.stdout}{run.stderr}")
+    return run.stdout
+
+
+def wait(what, condition, seconds=60):
+    end = time.time() + seconds
+    while time.time() < end:
+        if condition():
+            return
+        time.sleep(1)
+    raise AssertionError(f"Did not happen in {seconds} s: {what}")
+
+
+def screenshot(step):
+    global shots
+    shots += 1
+    time.sleep(2)
+    with tempfile.TemporaryDirectory() as folder:
+        adb("emu", "screenrecord", "screenshot", folder)
+        wait("screenshot", lambda: list(pathlib.Path(folder).glob("*.png")), 10)
+        time.sleep(1)
+        shutil.copy(next(pathlib.Path(folder).glob("*.png")), output / f"{NAME}-{shots:02d}-{step}.png")
+
+
+def find(pattern):
+    """The middle of the first thing on the screen whose text or description matches."""
+    found = []
+
+    def look():
+        adb("shell", "uiautomator dump /data/local/tmp/screen.xml")
+        for node in ET.fromstring(adb("shell", "cat /data/local/tmp/screen.xml")).iter("node"):
+            if any(re.fullmatch(pattern, node.get(key, "")) for key in ("text", "content-desc")):
+                left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+                found.append(((left + right) // 2, (top + bottom) // 2))
+        return found
+
+    wait(f"{pattern} on the screen", look, 30)
+    return found[0]
+
+
+def tap(point):
+    for button in ("1", "0"):
+        adb("emu", "event", "mouse", *map(str, point), "0", button)
+        time.sleep(0.1)
+
+
+def connected():
+    devices = subprocess.run([ADB, "devices"], capture_output=True, text=True, timeout=60).stdout
+    return f"{DEVICE}\tdevice" in devices
+
+
+def turn_off_and_on(point, name):
+    tap(point)
+    wait(f"ADB turned off by the {name}", lambda: not connected())
+    screenshot(f"{name}-off")
+    tap(point)
+    wait(f"ADB turned on by the {name}", connected)
+    wait("adb_enabled = 1", lambda: adb("shell", "settings get global adb_enabled").strip() == "1")
+    screenshot(f"{name}-on")
+
+
+def test():
+    apk = next((root / "app/build/outputs/apk/acceptance").glob("*.apk"))
+    adb("install", "-r", str(apk))
+    adb("shell", f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS")
+    adb("shell", f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+    turn_off_and_on(find("Adb"), "app")
+    adb("shell", f"cmd statusbar add-tile {APP}/{APP}.ui.tile.AdbTileService")
+    adb("shell", "cmd statusbar expand-settings")
+    time.sleep(3)
+    turn_off_and_on(find("Adb.*"), "tile")
+
+
+shutil.rmtree(output, ignore_errors=True)
+output.mkdir(parents=True)
+start, problem = time.time(), None
+try:
+    test()
+except Exception as e:  # Every problem goes into the report.
+    problem = f"{type(e).__name__}: {e}"
+    try:
+        screenshot("failed")
+    except Exception as second:
+        print(f"No screenshot: {second}")
+suite = ET.Element("testsuite")
+case = ET.SubElement(suite, "testcase", name=NAME, time=f"{time.time() - start:.1f}")
+if problem:
+    ET.SubElement(case, "failure").text = problem
+ET.ElementTree(suite).write(output / "TEST-adb-switch.xml")
+sys.exit(problem)

@@ -22,7 +22,7 @@ concurrency:
 jobs:
   acceptance:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -38,7 +38,9 @@ jobs:
       - name: Build the app and the tests
         run: ./gradlew :app:assembleAcceptance :acceptance:assembleAcceptance --console=plain
       - name: Run the acceptance tests
-        run: scripts/run-on-emulator.sh ./gradlew :acceptance:connectedAcceptanceAndroidTest --console=plain
+        run: >-
+          scripts/run-on-emulator.sh sh -c
+          './gradlew :acceptance:connectedAcceptanceAndroidTest --console=plain && python3 scripts/adb-switch-test.py'
       - name: Write the report and check that every test ran
         if: always()
         run: python3 scripts/acceptance-report.py acceptance acceptance-results

@@ -3,7 +3,7 @@
 
 Usage: acceptance-report.py <acceptance folder> <report folder>
 
-Fails unless every @Test in the acceptance folder ran and passed. Gradle alone is not enough: it
+Fails unless every @Test in the acceptance folder and adb-switch-test.py ran and passed. Gradle alone is not enough: it
 reports success when the app could not even be installed.
 
 The folder gets README.md (results and screenshots), the screenshots and, for each failed test,
@@ -19,6 +19,7 @@ import xml.etree.ElementTree as ET
 module, report = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 outputs = module / "build" / "outputs"
 expected = sum(len(re.findall(r"^\s*@Test\b", f.read_text(), re.M)) for f in (module / "src").rglob("*.kt"))
+expected += 1  # adb-switch-test.py
 passed = 0
 report.mkdir(parents=True, exist_ok=True)
 files = sorted(p for p in outputs.rglob("*") if p.parent.name != "logcat" and p.suffix in (".png", ".xml", ".txt"))
