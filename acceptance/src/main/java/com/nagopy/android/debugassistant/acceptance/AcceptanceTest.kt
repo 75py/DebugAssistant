@@ -373,10 +373,14 @@ class AcceptanceTest {
     }
 
     private fun find(selector: BySelector): UiObject2 {
-        letTheHomeAppContinue()
-        val found = device.wait(Until.findObject(selector), TIMEOUT)
+        val end = System.currentTimeMillis() + TIMEOUT
+        var found: UiObject2?
+        do {
+            letTheHomeAppContinue() // Android can ask at any moment.
+            found = device.wait(Until.findObject(selector), SHORT)
+        } while (found == null && System.currentTimeMillis() < end)
         assertNotNull("Not on the screen: $selector", found)
-        return found
+        return found!!
     }
 
     private fun screenshot(step: String) {
