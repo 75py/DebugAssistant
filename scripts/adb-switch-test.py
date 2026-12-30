@@ -102,12 +102,13 @@ def test():
     apk = next((root / "app/build/outputs/apk/acceptance").glob("*.apk"))
     adb("install", "-r", str(apk))
     adb("shell", f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS")
+    # On a slow machine a tap can take long enough to count as a long press, which opens the app info.
+    adb("shell", "settings put secure long_press_timeout 5000")
     adb("shell", f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
     turn_off_and_on(find("switch", lambda node: node.get("text") == "Adb"), "app")
     adb("shell", f"cmd statusbar add-tile {APP}/{APP}.ui.tile.AdbTileService")
     adb("shell", "cmd statusbar expand-settings")
     time.sleep(3)
-    # Only the clickable part: a tap on the label opens the app info instead.
     tile = find("tile", lambda node: "Adb" in node.get("content-desc", "") and node.get("clickable") == "true")
     turn_off_and_on(tile, "tile")
 
