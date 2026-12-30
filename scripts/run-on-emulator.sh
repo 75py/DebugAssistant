@@ -34,6 +34,8 @@ sleep 20
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
   "$adb" shell settings put global "$scale" 0
 done
+# On a slow machine a tap can take long enough to count as a long press.
+"$adb" shell settings put secure long_press_timeout 5000
 if ! "$@"; then
   echo "What crashed on the device:"
   timeout 30 "$adb" logcat -b crash -d | tail -60 || true

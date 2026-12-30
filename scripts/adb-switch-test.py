@@ -76,9 +76,7 @@ def tap(point):
     with socket.create_connection(("localhost", int(DEVICE.split("-")[1])), timeout=10) as console:
         console.sendall(f"auth {token}\n".encode())
         time.sleep(1)
-        console.sendall(f"event mouse {x} {y} 0 1\n".encode())
-        time.sleep(0.1)
-        console.sendall(f"event mouse {x} {y} 0 0\nquit\n".encode())
+        console.sendall(f"event mouse {x} {y} 0 1\nevent mouse {x} {y} 0 0\nquit\n".encode())
         while console.recv(4096):
             pass
 
@@ -102,8 +100,6 @@ def test():
     apk = next((root / "app/build/outputs/apk/acceptance").glob("*.apk"))
     adb("install", "-r", str(apk))
     adb("shell", f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS")
-    # On a slow machine a tap can take long enough to count as a long press, which opens the app info.
-    adb("shell", "settings put secure long_press_timeout 5000")
     adb("shell", f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
     turn_off_and_on(find("switch", lambda node: node.get("text") == "Adb"), "app")
     adb("shell", f"cmd statusbar add-tile {APP}/{APP}.ui.tile.AdbTileService")
