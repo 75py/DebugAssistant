@@ -8,6 +8,7 @@ import os
 import pathlib
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -67,9 +68,17 @@ def find(pattern):
 
 
 def tap(point):
-    for button in ("1", "0"):
-        adb("emu", "event", "mouse", *map(str, point), "0", button)
+    # One connection for both events: two "adb emu" calls are slow enough to become a long press.
+    token = (pathlib.Path.home() / ".emulator_console_auth_token").read_text().strip()
+    x, y = point
+    with socket.create_connection(("localhost", int(DEVICE.split("-")[1])), timeout=10) as console:
+        console.sendall(f"auth {token}\n".encode())
+        time.sleep(1)
+        console.sendall(f"event mouse {x} {y} 0 1\n".encode())
         time.sleep(0.1)
+        console.sendall(f"event mouse {x} {y} 0 0\nquit\n".encode())
+        while console.recv(4096):
+            pass
 
 
 def connected():

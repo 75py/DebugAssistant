@@ -36,6 +36,6 @@ for scale in window_animation_scale transition_animation_scale animator_duration
 done
 if ! "$@"; then
   echo "What crashed on the device:"
-  "$adb" logcat -b crash -d | tail -60 || true
+  timeout 30 "$adb" logcat -b crash -d | tail -60 || true
   exit 1
 fi
