@@ -55,7 +55,7 @@ class AcceptanceTest {
         device.executeShellCommand("pm clear $APP")
         device.executeShellCommand("pm revoke $APP $PERMISSION")
         device.executeShellCommand("settings delete global http_proxy")
-        device.pressHome()
+        goHome()
     }
 
     @After
@@ -82,7 +82,7 @@ class AcceptanceTest {
         device.pressBack()
 
         // The app notices the permission when the person comes back.
-        device.pressHome()
+        goHome()
         grantPermission()
         openApp(fresh = false)
         assertTrue("The explanation is still there", device.wait(Until.gone(By.textContains("is not granted")), TIMEOUT))
@@ -146,7 +146,7 @@ class AcceptanceTest {
         screenshot("tile-on")
         // The app shows what the tile did.
         device.executeShellCommand("cmd statusbar collapse")
-        device.pressHome()
+        goHome()
         openApp(fresh = false)
         find(By.pkg(APP).checkable(true).checked(true).hasDescendant(By.text("Use Proxy")))
         screenshot("app-after-the-tile")
@@ -154,6 +154,12 @@ class AcceptanceTest {
         tap(PROXY_TILE)
         assertProxy(":0")
         screenshot("tile-off")
+    }
+
+    /** The home key works a little later and could then close the app that a test has just opened. */
+    private fun goHome() {
+        device.executeShellCommand("cmd statusbar collapse")
+        device.executeShellCommand("am start -W -a android.intent.action.MAIN -c android.intent.category.HOME")
     }
 
     private fun showProxyTile() {
