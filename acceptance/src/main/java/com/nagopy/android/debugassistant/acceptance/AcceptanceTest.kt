@@ -290,7 +290,11 @@ class AcceptanceTest {
     private fun openTiles(tile: BySelector = PROXY_TILE) {
         repeat(3) {
             device.executeShellCommand("cmd statusbar expand-settings")
-            if (device.wait(Until.hasObject(tile), 2 * SHORT)) return Thread.sleep(SETTLE) // Tiles take no taps while the panel opens.
+            if (device.wait(Until.hasObject(tile), 2 * SHORT)) {
+                // The first command sometimes opens the notifications only, with a few tiles above them.
+                device.executeShellCommand("cmd statusbar expand-settings")
+                return Thread.sleep(SETTLE) // Tiles take no taps while the panel opens.
+            }
         }
     }
 
