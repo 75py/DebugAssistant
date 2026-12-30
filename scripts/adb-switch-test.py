@@ -84,17 +84,31 @@ def tap(point):
             pass
 
 
-def connected():
+def state():
+    """"device" when connected, "" when ADB does not list the emulator."""
     run = subprocess.run([ADB, "devices"], capture_output=True, text=True, timeout=60)
     # A failing adb command says nothing about the device.
     if run.returncode or "List of devices attached" not in run.stdout:
         raise AssertionError(f"adb devices: {run.stdout}{run.stderr}")
-    return f"{DEVICE}\tdevice" in run.stdout
+    listed = dict(line.split("\t", 1) for line in run.stdout.splitlines() if "\t" in line)
+    return listed.get(DEVICE, "").strip()
+
+
+def connected():
+    return state() == "device"
+
+
+def disconnected():
+    now = state()
+    # "unauthorized" and the like are connection problems. They do not show that ADB is off.
+    if now not in ("device", "offline", ""):
+        raise AssertionError(f"ADB is neither on nor off: {now}")
+    return now != "device"
 
 
 def stays_disconnected():
     for _ in range(5):
-        if connected():
+        if not disconnected():
             return False
         time.sleep(1)
     return True
@@ -106,7 +120,7 @@ def turn_off_and_on(point, name):
     tap(point)
     wait(f"ADB turned off by the {name}", stays_disconnected)
     screenshot(f"{name}-off")
-    if connected():
+    if not disconnected():
         raise AssertionError(f"ADB came back before the {name} turned it on")
     tap(point)
     wait(f"ADB turned on by the {name}", connected)
