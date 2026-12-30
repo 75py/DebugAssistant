@@ -17,6 +17,7 @@ android {
     buildTypes {
         acceptance {
             signingConfig = signingConfigs.debug
+            matchingFallbacks = ['release']
         }
     }
     compileOptions {
