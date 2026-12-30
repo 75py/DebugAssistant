@@ -27,7 +27,15 @@ if [ "${booted:-}" != 1 ]; then
   tail -50 emulator.log
   exit 1
 fi
+# The system can restart shortly after the first start.
+sleep 20
+"$adb" wait-for-device shell 'while ! service check package | grep -q ": found"; do sleep 2; done'
+"$adb" logcat -b crash -d | tail -40
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
   "$adb" shell settings put global "$scale" 0
 done
-"$@"
+if ! "$@"; then
+  echo "What crashed on the device:"
+  "$adb" logcat -b crash -d | tail -60 || true
+  exit 1
+fi

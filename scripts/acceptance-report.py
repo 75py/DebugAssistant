@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
 """Collects the acceptance test output into a folder that GitHub shows as a page.
 
-Usage: acceptance-report.py <acceptance/build/outputs> <report folder>
+Usage: acceptance-report.py <acceptance folder> <report folder>
+
+Fails unless every @Test in the acceptance folder ran and passed. Gradle alone is not enough: it
+reports success when the app could not even be installed.
 
 The folder gets README.md (results and screenshots), the screenshots and, for each failed test,
 what was on the screen (.xml) and the device log (.txt).
 """
 import os
 import pathlib
+import re
 import shutil
 import sys
 import xml.etree.ElementTree as ET
 
-outputs, report = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+module, report = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+outputs = module / "build" / "outputs"
+expected = sum(len(re.findall(r"^\s*@Test\b", f.read_text(), re.M)) for f in (module / "src").rglob("*.kt"))
+passed = 0
 report.mkdir(parents=True, exist_ok=True)
 files = sorted(p for p in outputs.rglob("*") if p.parent.name != "logcat" and p.suffix in (".png", ".xml", ".txt"))
 rows, sections = [], []
@@ -22,6 +29,7 @@ for xml in sorted(outputs.rglob("TEST-*.xml")):
         problem = next((e for tag in ("failure", "error") if (e := case.find(tag)) is not None), None)
         skipped = case.find("skipped") is not None
         result = "❌ Failed" if problem is not None else "⚪ Skipped" if skipped else "✅ Passed"
+        passed += result.startswith("✅")
         rows.append(f"| {name} | {result} | {float(case.get('time', 0)):.0f} s |")
         lines = [f"## {result} {name}", ""]
         if problem is not None:
@@ -38,9 +46,8 @@ for xml in sorted(outputs.rglob("TEST-*.xml")):
                     print(f"{file.name}:\n{file.read_text(errors='replace')[-4000:]}\n")
         sections += lines + [""]
 
-if not rows:
-    rows.append("| (no test ran) | ❌ Failed | |")
-summary = "\n".join(["# Acceptance tests", "", "| Test | Result | Time |", "| --- | --- | --- |", *rows, ""])
+verdict = f"{'✅' if passed == expected > 0 else '❌'} {passed} of {expected} tests passed."
+summary = "\n".join(["# Acceptance tests", "", verdict, "", "| Test | Result | Time |", "| --- | --- | --- |", *rows, ""])
 print(summary)
 source = ""
 if "GITHUB_RUN_ID" in os.environ:
@@ -51,3 +58,5 @@ if "GITHUB_RUN_ID" in os.environ:
 if path := os.environ.get("GITHUB_STEP_SUMMARY"):
     with open(path, "a", encoding="utf-8") as f:
         f.write(summary)
+if not verdict.startswith("✅"):
+    sys.exit(verdict)

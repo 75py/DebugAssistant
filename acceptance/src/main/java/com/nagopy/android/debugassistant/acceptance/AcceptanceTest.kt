@@ -165,7 +165,11 @@ class AcceptanceTest {
     }
 
     private fun scrollTo(text: String): UiObject2 {
-        find(By.pkg(APP).scrollable(true)).scrollUntil(Direction.DOWN, Until.hasObject(By.text(text)))
+        if (!device.hasObject(By.text(text))) {
+            // Nothing scrolls when everything fits on the screen.
+            device.wait(Until.findObject(By.pkg(APP).scrollable(true)), SHORT)
+                ?.scrollUntil(Direction.DOWN, Until.hasObject(By.text(text)))
+        }
         return find(By.text(text))
     }
 
@@ -191,6 +195,7 @@ class AcceptanceTest {
     private companion object {
         const val APP = "com.nagopy.android.debugassistant"
         const val PERMISSION = "android.permission.WRITE_SECURE_SETTINGS"
+        const val SHORT = 3_000L
         const val TIMEOUT = 20_000L
         const val POLL = 500L
     }

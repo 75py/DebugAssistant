@@ -39,9 +39,9 @@ jobs:
         run: ./gradlew :app:assembleAcceptance :acceptance:assembleAcceptance --console=plain
       - name: Run the acceptance tests
         run: scripts/run-on-emulator.sh ./gradlew :acceptance:connectedAcceptanceAndroidTest --console=plain
-      - name: Write the report
+      - name: Write the report and check that every test ran
         if: always()
-        run: python3 scripts/acceptance-report.py acceptance/build/outputs acceptance-results
+        run: python3 scripts/acceptance-report.py acceptance acceptance-results
       - uses: actions/upload-artifact@v7
         if: always()
         with:
