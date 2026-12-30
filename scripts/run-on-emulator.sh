@@ -68,12 +68,8 @@ for scale in window_animation_scale transition_animation_scale animator_duration
 done
 # On a slow machine a tap can take long enough to count as a long press.
 "$adb" shell settings put secure long_press_timeout 5000
-# The same status bar in every screenshot, so that screenshots of two runs can be compared.
+# Lets the tests show the same status bar in every screenshot.
 "$adb" shell settings put global sysui_demo_allowed 1
-for demo in enter "clock -e hhmm 1200" "network -e wifi show -e level 4 -e mobile hide" \
-  "battery -e level 100 -e plugged false" "notifications -e visible false"; do
-  "$adb" shell am broadcast -a com.android.systemui.demo -e command $demo > /dev/null
-done
 # Lets the tests change the language of the device.
 "$adb" shell settings put global hidden_api_policy 1
 if ! "$@"; then

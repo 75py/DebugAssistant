@@ -60,7 +60,7 @@ for xml in sorted(outputs.rglob("TEST-*.xml")):
                 text = file.read_text(errors="replace")
                 if file.suffix == ".xml":
                     text = "\n".join(re.findall(r' text="([^"]+)"', text))
-                print(f"{file.name}:\n{text[-4000:]}\n")
+                print(f"{file.name}:\n{text[-20000:]}\n")
         sections += lines + [""]
 problems += [f"{name} did not run and pass exactly once." for name in expected | ran if not ran[name] == passed[name] == expected[name]]
 
