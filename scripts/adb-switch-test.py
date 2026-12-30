@@ -51,20 +51,21 @@ def screenshot(step):
         shutil.copy(next(pathlib.Path(folder).glob("*.png")), output / f"{NAME}-{shots:02d}-{step}.png")
 
 
-def find(pattern):
-    """The middle of the first thing on the screen whose text or description matches."""
+def find(what, matches):
+    """The middle of the first thing on the screen that matches."""
     found = []
 
     def look():
         # The dump writes no file while the screen is still moving. Then try again.
         xml = adb("shell", "f=/data/local/tmp/screen.xml; rm -f $f; uiautomator dump $f > /dev/null 2>&1; cat $f 2> /dev/null; true")
         for node in ET.fromstring(xml).iter("node") if xml.strip() else ():
-            if any(re.fullmatch(pattern, node.get(key, "")) for key in ("text", "content-desc")):
+            if matches(node):
+                print(f"{what}: {node.attrib}")
                 left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
                 found.append(((left + right) // 2, (top + bottom) // 2))
         return found
 
-    wait(f"{pattern} on the screen", look, 30)
+    wait(f"{what} on the screen", look, 30)
     return found[0]
 
 
@@ -102,11 +103,13 @@ def test():
     adb("install", "-r", str(apk))
     adb("shell", f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS")
     adb("shell", f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
-    turn_off_and_on(find("Adb"), "app")
+    turn_off_and_on(find("switch", lambda node: node.get("text") == "Adb"), "app")
     adb("shell", f"cmd statusbar add-tile {APP}/{APP}.ui.tile.AdbTileService")
     adb("shell", "cmd statusbar expand-settings")
     time.sleep(3)
-    turn_off_and_on(find("Adb.*"), "tile")
+    # Only the clickable part: a tap on the label opens the app info instead.
+    tile = find("tile", lambda node: "Adb" in node.get("content-desc", "") and node.get("clickable") == "true")
+    turn_off_and_on(tile, "tile")
 
 
 shutil.rmtree(output, ignore_errors=True)
