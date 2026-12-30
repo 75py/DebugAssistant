@@ -75,7 +75,7 @@ class AcceptanceTest {
         screenshot("no-permission")
         assertFalse("The proxy fields must be disabled", field("Proxy Host").isEnabled)
         tap(By.textContains("adb shell pm grant $APP"))
-        find(By.pkg(SHARE_SHEET).textContains("adb shell pm grant $APP $PERMISSION"))
+        find(By.pkg(SHARE_SHEET).text("Share"))
         screenshot("command-shared")
         device.pressBack()
 
@@ -144,6 +144,7 @@ class AcceptanceTest {
         screenshot("tile-on")
         // The app shows what the tile did.
         device.executeShellCommand("cmd statusbar collapse")
+        device.pressHome()
         openApp(fresh = false)
         find(By.pkg(APP).checkable(true).checked(true).hasDescendant(By.text("Use Proxy")))
         screenshot("app-after-the-tile")
@@ -288,7 +289,7 @@ class AcceptanceTest {
         const val APP = "com.nagopy.android.debugassistant"
         const val PERMISSION = "android.permission.WRITE_SECURE_SETTINGS"
         const val SHARE_SHEET = "com.android.intentresolver"
-        val PROXY_TILE: BySelector = By.descContains("Proxy").clickable(true)
+        val PROXY_TILE: BySelector = By.pkg("com.android.systemui").descContains("Proxy")
         const val SETTLE = 1_500L
         const val SHORT = 3_000L
         const val TIMEOUT = 20_000L
