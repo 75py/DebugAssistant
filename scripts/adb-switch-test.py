@@ -56,8 +56,9 @@ def find(pattern):
     found = []
 
     def look():
-        adb("shell", "uiautomator dump /data/local/tmp/screen.xml")
-        for node in ET.fromstring(adb("shell", "cat /data/local/tmp/screen.xml")).iter("node"):
+        # The dump writes no file while the screen is still moving. Then try again.
+        xml = adb("shell", "f=/data/local/tmp/screen.xml; rm -f $f; uiautomator dump $f > /dev/null 2>&1; cat $f 2> /dev/null; true")
+        for node in ET.fromstring(xml).iter("node") if xml.strip() else ():
             if any(re.fullmatch(pattern, node.get(key, "")) for key in ("text", "content-desc")):
                 left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
                 found.append(((left + right) // 2, (top + bottom) // 2))

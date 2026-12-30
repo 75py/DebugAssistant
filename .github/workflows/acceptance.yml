@@ -6,7 +6,6 @@ name: Acceptance tests
 
 on:
   pull_request:
-    paths-ignore: ['**/*.md', 'docs/**']
   # Always runs on main: the release workflow looks at the checks of the released commit.
   push:
     branches: [main]
@@ -20,7 +19,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A pull request that only changes documents skips the tests. A skipped job still counts as a
+  # success for a required check, unlike a workflow that never starts because of a path filter.
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
+    outputs:
+      docs_only: ${{ steps.files.outputs.docs_only }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.pull_request.number }}/files" -q '.[].filename')
+          if grep -qvE '\.md$|^docs/' <<< "$files"; then docs_only=false; else docs_only=true; fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+
   acceptance:
+    needs: changes
+    # Runs unless the job above is sure that nothing but documents changed.
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -57,7 +77,7 @@ jobs:
   publish:
     needs: acceptance
     if: >-
-      !cancelled() &&
+      !cancelled() && needs.acceptance.result != 'skipped' &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     permissions:
