@@ -48,7 +48,10 @@ def screenshot(step):
         adb("emu", "screenrecord", "screenshot", folder)
         wait("screenshot", lambda: list(pathlib.Path(folder).glob("*.png")), 10)
         time.sleep(1)
-        shutil.copy(next(pathlib.Path(folder).glob("*.png")), output / f"{NAME}-{shots:02d}-{step}.png")
+        source = next(pathlib.Path(folder).glob("*.png"))
+        if not source.stat().st_size:
+            raise AssertionError(f"Empty screenshot: {step}")
+        shutil.copy(source, output / f"{NAME}-{shots:02d}-{step}.png")
 
 
 def find(what, matches):
@@ -82,14 +85,29 @@ def tap(point):
 
 
 def connected():
-    devices = subprocess.run([ADB, "devices"], capture_output=True, text=True, timeout=60).stdout
-    return f"{DEVICE}\tdevice" in devices
+    run = subprocess.run([ADB, "devices"], capture_output=True, text=True, timeout=60)
+    # A failing adb command says nothing about the device.
+    if run.returncode or "List of devices attached" not in run.stdout:
+        raise AssertionError(f"adb devices: {run.stdout}{run.stderr}")
+    return f"{DEVICE}\tdevice" in run.stdout
+
+
+def stays_disconnected():
+    for _ in range(5):
+        if connected():
+            return False
+        time.sleep(1)
+    return True
 
 
 def turn_off_and_on(point, name):
+    if not connected() or adb("shell", "settings get global adb_enabled").strip() != "1":
+        raise AssertionError(f"ADB was not on before the {name} was used")
     tap(point)
-    wait(f"ADB turned off by the {name}", lambda: not connected())
+    wait(f"ADB turned off by the {name}", stays_disconnected)
     screenshot(f"{name}-off")
+    if connected():
+        raise AssertionError(f"ADB came back before the {name} turned it on")
     tap(point)
     wait(f"ADB turned on by the {name}", connected)
     wait("adb_enabled = 1", lambda: adb("shell", "settings get global adb_enabled").strip() == "1")

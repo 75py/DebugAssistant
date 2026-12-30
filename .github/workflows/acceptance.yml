@@ -6,7 +6,8 @@ name: Acceptance tests
 
 on:
   pull_request:
-  # Always runs on main: the release workflow looks at the checks of the released commit.
+  # Always runs on main, even for documents: the release workflow looks at the checks of the
+  # newest commit, so a skipped run there would hide a failure of the commit before it.
   push:
     branches: [main]
   workflow_dispatch:
@@ -45,6 +46,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

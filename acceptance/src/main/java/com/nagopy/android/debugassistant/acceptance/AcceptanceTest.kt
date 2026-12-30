@@ -37,7 +37,8 @@ class AcceptanceTest {
     @get:Rule
     val evidence = object : TestWatcher() {
         override fun failed(e: Throwable, description: Description) {
-            screenshot("failed")
+            // Without a screenshot, the rest still says what went wrong.
+            runCatching { screenshot("failed") }
             device.dumpWindowHierarchy(output("screen.xml"))
             output("log.txt").writeText(
                 device.executeShellCommand("logcat -d -s AgeSignal ActivityTaskManager AndroidRuntime"),
@@ -118,12 +119,12 @@ class AcceptanceTest {
         find(By.textContains("Activity"))
         screenshot("licenses")
         device.pressBack()
-        for (link in listOf("How to use", "Privacy policy")) {
+        catchLinks()
+        for ((link, address) in listOf("How to use" to HOW_TO_USE, "Privacy policy" to PRIVACY_POLICY)) {
             scrollTo(link).click()
-            assertTrue("$link did not leave the app", device.wait(Until.gone(By.pkg(APP).depth(0)), TIMEOUT))
+            assertOpensAddress(address)
             screenshot(link.replace(' ', '-'))
-            device.executeShellCommand("am force-stop $APP")
-            openApp()
+            device.pressBack()
         }
     }
 
@@ -131,10 +132,17 @@ class AcceptanceTest {
     fun landscapeReachesTheLastButton() {
         openApp()
         device.setOrientationLandscape()
+        val end = System.currentTimeMillis() + TIMEOUT
+        while (find(By.pkg(APP).depth(0)).visibleBounds.run { width() <= height() }) {
+            assertTrue("The app did not turn to landscape", System.currentTimeMillis() < end)
+            Thread.sleep(POLL)
+        }
         find(By.pkg(APP).textContains("HTTP_PROXY"))
         screenshot("landscape")
         scrollTo("Open source licenses")
         screenshot("landscape-scrolled")
+        find(By.text("Open source licenses")).click()
+        find(By.textContains("Activity"))
     }
 
     private fun openApp() {
@@ -174,6 +182,15 @@ class AcceptanceTest {
         return find(By.text(text))
     }
 
+    /** Makes [LinkActivity] the browser. Call it before tapping a link. */
+    private fun catchLinks() = device.executeShellCommand(
+        "cmd role add-role-holder android.app.role.BROWSER ${instrumentation.context.packageName}",
+    )
+
+    private fun assertOpensAddress(address: String) {
+        find(By.pkg(instrumentation.context.packageName).text(address))
+    }
+
     private fun find(selector: BySelector): UiObject2 {
         val found = device.wait(Until.findObject(selector), TIMEOUT)
         assertNotNull("Not on the screen: $selector", found)
@@ -183,7 +200,8 @@ class AcceptanceTest {
     private fun screenshot(step: String) {
         device.waitForIdle()
         Thread.sleep(SETTLE) // Rotation, switches and tiles are drawn a little later.
-        device.takeScreenshot(output("%02d-%s.png".format(++shots, step)), 0.5f, 90)
+        val file = output("%02d-%s.png".format(++shots, step))
+        assertTrue("No screenshot: $step", device.takeScreenshot(file, 0.5f, 90) && file.length() > 0)
     }
 
     /** Gradle copies this directory to acceptance/build/outputs. */
@@ -195,6 +213,8 @@ class AcceptanceTest {
     }
 
     private companion object {
+        const val HOW_TO_USE = "https://github.com/75py/DebugAssistant#install"
+        const val PRIVACY_POLICY = "https://www.nagopy.com/privacy-policy/"
         const val APP = "com.nagopy.android.debugassistant"
         const val PERMISSION = "android.permission.WRITE_SECURE_SETTINGS"
         const val SETTLE = 1_500L
