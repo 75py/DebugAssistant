@@ -6,6 +6,9 @@ set -euo pipefail
 image="system-images;android-36;google_apis_playstore;x86_64"
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
+# avdmanager and the emulator do not agree on the default place.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 
 yes | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null || true
 echo no | "$tools/avdmanager" create avd --force --name acceptance --package "$image" --device pixel_7
@@ -13,8 +16,13 @@ echo no | "$tools/avdmanager" create avd --force --name acceptance --package "$i
   -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
 trap '"$adb" emu kill > /dev/null 2>&1 || true' EXIT
 
-if ! timeout 600 "$adb" wait-for-device shell \
-  'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; then
+for _ in $(seq 150); do
+  if ! kill -0 $! 2> /dev/null; then break; fi
+  booted=$("$adb" shell getprop sys.boot_completed 2> /dev/null || true)
+  if [ "$booted" = 1 ]; then break; fi
+  sleep 2
+done
+if [ "${booted:-}" != 1 ]; then
   echo "The emulator did not start:"
   tail -50 emulator.log
   exit 1
