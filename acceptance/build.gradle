@@ -1,0 +1,45 @@
+// Acceptance tests: drive the app the way a person does, on an emulator with Google Play.
+// They run against the "acceptance" build type of :app, which is the release build signed with
+// the debug key. See "Acceptance tests" in README.md.
+plugins {
+    id 'com.android.test'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace = "com.nagopy.android.debugassistant.acceptance"
+    compileSdk = 36
+    defaultConfig {
+        minSdk = 28
+        targetSdk = 36
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    buildTypes {
+        acceptance {
+            signingConfig = signingConfigs.debug
+            matchingFallbacks = ['release']
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+    targetProjectPath = ":app"
+    // Run the tests in their own process, so the app under test is untouched.
+    experimentalProperties["android.experimental.self-instrumenting"] = true
+}
+
+androidComponents {
+    beforeVariants(selector().all()) {
+        it.enable = it.buildType == "acceptance"
+    }
+}
+
+dependencies {
+    implementation 'androidx.test:runner:1.7.0'
+    implementation 'androidx.test.ext:junit:1.3.0'
+    implementation 'androidx.test.uiautomator:uiautomator:2.3.0'
+}

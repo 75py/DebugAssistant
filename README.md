@@ -70,6 +70,17 @@ debugassistant
     GlobalSettingsRepository <|.. GlobalSettingsRepositoryImpl : implements
 ```
 
+## Acceptance tests
+
+`acceptance/` drives the release build on an emulator with Google Play, the way a person does:
+the permission guide, the proxy and ADB switches in the app and in the tiles, the links, the licenses and
+landscape. [GitHub Actions](.github/workflows/acceptance.yml) runs all of them for every pull
+request and for `main`. The latest results, with a screenshot of each step, are in the
+[acceptance-results](https://github.com/75py/DebugAssistant/tree/acceptance-results) branch.
+
+If you change a screen or a feature, change its test in the same pull request. Not covered: real
+devices and a real age signal response.
+
 ## Release notes
 
 Every pull request that raises `versionCode` adds the Google Play release notes for that version,

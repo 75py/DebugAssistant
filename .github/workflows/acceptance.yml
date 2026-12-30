@@ -1,0 +1,104 @@
+# Drives the release build on an emulator with Google Play. Green means every step in
+# acceptance/ worked. The results, with a screenshot of each step, are in the acceptance-results
+# branch (latest run only) and in the "acceptance-results" artifact of each run.
+# Only GitHub's own actions are used here.
+name: Acceptance tests
+
+on:
+  pull_request:
+  # Always runs on main, even for documents: the release workflow looks at the checks of the
+  # newest commit, so a skipped run there would hide a failure of the commit before it.
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acceptance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # A pull request that only changes documents skips the tests. A skipped job still counts as a
+  # success for a required check, unlike a workflow that never starts because of a path filter.
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
+    outputs:
+      docs_only: ${{ steps.files.outputs.docs_only }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.pull_request.number }}/files" -q '.[].filename')
+          if grep -qvE '\.md$|^docs/' <<< "$files"; then docs_only=false; else docs_only=true; fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+
+  acceptance:
+    needs: changes
+    # Runs unless the job above is sure that nothing but documents changed.
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build the app and the tests
+        run: ./gradlew :app:assembleAcceptance :acceptance:assembleAcceptance --console=plain
+      - name: Run the acceptance tests
+        run: >-
+          scripts/run-on-emulator.sh sh -c
+          './gradlew :acceptance:connectedAcceptanceAndroidTest --console=plain && python3 scripts/adb-switch-test.py'
+      - name: Write the report and check that every test ran
+        if: always()
+        run: python3 scripts/acceptance-report.py acceptance acceptance-results
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: acceptance-results
+          path: acceptance-results
+          if-no-files-found: error
+          retention-days: 90
+
+  # Puts the latest results in the acceptance-results branch, where GitHub shows them as a page.
+  # A separate job, because only this one may write to the repository.
+  publish:
+    needs: acceptance
+    if: >-
+      !cancelled() && needs.acceptance.result != 'skipped' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: acceptance-results
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: acceptance-results
+          path: results
+      - name: Replace the branch with these results
+        working-directory: results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q -b acceptance-results
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm "Acceptance test results of run $GITHUB_RUN_ID"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" acceptance-results
