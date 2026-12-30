@@ -81,6 +81,16 @@ request and for `main`. The latest results, with a screenshot of each step, are 
 If you change a screen or a feature, change its test in the same pull request. Not covered: real
 devices and a real age signal response.
 
+## Release notes
+
+Every pull request that raises `versionCode` adds the Google Play release notes for that version,
+in Japanese and English, up to 500 characters each. They are sent to Google Play with the release.
+
+```
+metadata/ja-JP/changelogs/<versionCode>.txt
+metadata/en-US/changelogs/<versionCode>.txt
+```
+
 ## Age signal (California)
 
 This app asks Google Play for the user's age range at launch, because California's
