@@ -1,6 +1,7 @@
 package com.nagopy.android.debugassistant.acceptance
 
 import android.content.Intent
+import android.os.LocaleList
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -10,6 +11,8 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import java.io.File
+import java.net.Socket
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,7 +25,6 @@ import org.junit.rules.TestName
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 import org.junit.runner.RunWith
-import java.io.File
 
 /** One test per thing a person can do with the app. Every step leaves a screenshot. */
 @RunWith(AndroidJUnit4::class)
@@ -50,6 +52,7 @@ class AcceptanceTest {
     /** A fresh install: no saved input, no permission, no proxy. */
     @Before
     fun startFresh() {
+        fold()
         device.wakeUp()
         device.executeShellCommand("logcat -c")
         device.executeShellCommand("pm clear $APP")
@@ -62,6 +65,8 @@ class AcceptanceTest {
 
     @After
     fun cleanUp() {
+        setLanguage("en-US")
+        fold()
         device.executeShellCommand("cmd statusbar collapse")
         device.executeShellCommand("settings delete global http_proxy")
         device.executeShellCommand("cmd locale set-app-locales $APP --user 0")
@@ -156,6 +161,36 @@ class AcceptanceTest {
         tap(PROXY_TILE)
         assertProxy(":0")
         screenshot("tile-off")
+    }
+
+    /** Each of these changes makes Android draw the app again. */
+    @Test
+    fun inputStaysWhenTheDeviceChanges() {
+        grantPermission()
+        openApp()
+        enterProxy()
+        tap(By.text("Use Proxy"))
+        assertProxy("10.0.2.2:8080")
+        val changes = listOf<Pair<String, () -> Unit>>(
+            "unfolded" to { unfold() },
+            "folded" to { fold() },
+            "landscape" to {
+                device.setOrientationLandscape()
+                waitForLandscape()
+            },
+            "portrait" to { device.setOrientationNatural() },
+            "japanese" to { setLanguage("ja-JP") },
+        )
+        for ((name, change) in changes) {
+            change()
+            if (name == "japanese") find(By.textContains("組織の管理者"))
+            scrollTo("10.0.2.2")
+            scrollTo("8080")
+            scrollTo("Use Proxy")
+            find(By.pkg(APP).checkable(true).checked(true).hasDescendant(By.text("Use Proxy")))
+            screenshot(name)
+        }
+        assertProxy("10.0.2.2:8080")
     }
 
     /** The home key works a little later and could then close the app that a test has just opened. */
@@ -272,6 +307,49 @@ class AcceptanceTest {
         find(selector).click()
     }
 
+    /** Closes the device with its hinge, so Android switches to the cover display. */
+    private fun fold() = moveHinge("fold") { it < INNER_WIDTH_DP }
+
+    private fun unfold() = moveHinge("unfold") { it >= INNER_WIDTH_DP }
+
+    private fun moveHinge(command: String, expected: (Int) -> Boolean) {
+        val answer = Socket("10.0.2.2", CONSOLE_PORT).use { console ->
+            console.soTimeout = TIMEOUT.toInt()
+            val token = device.executeShellCommand("cat /data/local/tmp/console-token").trim()
+            console.outputStream.write("auth $token\n$command\nquit\n".toByteArray())
+            console.inputStream.bufferedReader().readText()
+        }
+        assertFalse("The emulator did not $command: $answer", "KO" in answer)
+        val end = System.currentTimeMillis() + TIMEOUT
+        while (!expected(device.displaySizeDp.x)) {
+            assertTrue(
+                "The display did not change after $command: ${device.displaySizeDp}, " +
+                    device.executeShellCommand("cmd device_state state"),
+                System.currentTimeMillis() < end,
+            )
+            Thread.sleep(POLL)
+        }
+        // Closing can turn the screen off.
+        device.wakeUp()
+        device.executeShellCommand("wm dismiss-keyguard")
+        device.waitForIdle()
+    }
+
+    /** Changes the language of the whole device, like a person does in the settings. */
+    private fun setLanguage(tag: String) {
+        val automation = instrumentation.uiAutomation
+        device.executeShellCommand("appops set ${instrumentation.context.packageName} WRITE_SETTINGS allow")
+        automation.adoptShellPermissionIdentity("android.permission.CHANGE_CONFIGURATION", "android.permission.WRITE_SETTINGS")
+        try {
+            Class.forName("com.android.internal.app.LocalePicker")
+                .getMethod("updateLocales", LocaleList::class.java)
+                .invoke(null, LocaleList.forLanguageTags(tag))
+        } finally {
+            automation.dropShellPermissionIdentity()
+        }
+        device.waitForIdle()
+    }
+
     private fun find(selector: BySelector): UiObject2 {
         val found = device.wait(Until.findObject(selector), TIMEOUT)
         assertNotNull("Not on the screen: $selector", found)
@@ -302,6 +380,8 @@ class AcceptanceTest {
         const val SETTLE = 1_500L
         const val SHORT = 3_000L
         const val TIMEOUT = 20_000L
+        const val INNER_WIDTH_DP = 600
+        const val CONSOLE_PORT = 5554
         const val POLL = 500L
     }
 }

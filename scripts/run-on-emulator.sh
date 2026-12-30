@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Starts an emulator with Google Play, runs the given command and stops the emulator.
+# Starts an emulator of a foldable phone with Google Play, runs the given command and stops the emulator.
 # Usage: run-on-emulator.sh <command...>   (needs ANDROID_HOME and KVM)
 set -euo pipefail
 
+# The display service of the 36.1 and 37 images crashes over and over with a software GPU.
 image="system-images;android-36;google_apis_playstore;x86_64"
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
@@ -12,6 +13,30 @@ mkdir -p "$ANDROID_AVD_HOME"
 
 yes | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null || true
 echo no | "$tools/avdmanager" create avd --force --name acceptance --package "$image" --device pixel_7
+# Displays and hinge of a Pixel 9 Pro Fold. The avdmanager of the build machine does not know it.
+config="$ANDROID_AVD_HOME/acceptance.avd/config.ini"
+# The emulator adds the cover display only for this device name.
+foldable='hw.device.name=pixel_9_pro_fold
+hw.lcd.width=2076
+hw.lcd.height=2152
+hw.lcd.density=390
+hw.displayRegion.0.1.xOffset=0
+hw.displayRegion.0.1.yOffset=0
+hw.displayRegion.0.1.width=1080
+hw.displayRegion.0.1.height=2424
+hw.sensor.hinge=yes
+hw.sensor.hinge.count=1
+hw.sensor.hinge.type=1
+hw.sensor.hinge.sub_type=1
+hw.sensor.hinge.ranges=0-180
+hw.sensor.hinge.defaults=180
+hw.sensor.hinge.areas=1038-0-0-2152
+hw.sensor.hinge.fold_to_displayRegion.0.1_at_posture=1
+hw.sensor.hinge_angles_posture_definitions=0-30, 30-150, 150-180
+hw.sensor.posture_list=1, 2, 3'
+grep -vFf <(sed 's/=.*/=/' <<< "$foldable") "$config" > "$config.new" || true
+echo "$foldable" >> "$config.new"
+mv "$config.new" "$config"
 # Create the key before the emulator starts. When both create one at the same moment, the emulator
 # trusts the wrong key and stays "unauthorized".
 [ -f "$HOME/.android/adbkey" ] || "$adb" keygen "$HOME/.android/adbkey"
@@ -35,11 +60,22 @@ fi
 sleep 20
 "$adb" wait-for-device shell 'while ! service check package | grep -q ": found"; do sleep 2; done'
 "$adb" logcat -b crash -d | tail -40
+# The tests fold the device through the emulator's console, which asks for this token.
+"$adb" push "$HOME/.emulator_console_auth_token" /data/local/tmp/console-token
+"$adb" shell chmod 644 /data/local/tmp/console-token
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
   "$adb" shell settings put global "$scale" 0
 done
 # On a slow machine a tap can take long enough to count as a long press.
 "$adb" shell settings put secure long_press_timeout 5000
+# The same status bar in every screenshot, so that screenshots of two runs can be compared.
+"$adb" shell settings put global sysui_demo_allowed 1
+for demo in enter "clock -e hhmm 1200" "network -e wifi show -e level 4 -e mobile hide" \
+  "battery -e level 100 -e plugged false" "notifications -e visible false"; do
+  "$adb" shell am broadcast -a com.android.systemui.demo -e command $demo > /dev/null
+done
+# Lets the tests change the language of the device.
+"$adb" shell settings put global hidden_api_policy 1
 if ! "$@"; then
   echo "What crashed on the device:"
   timeout 30 "$adb" logcat -b crash -d | tail -60 || true

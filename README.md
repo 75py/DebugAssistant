@@ -73,8 +73,8 @@ debugassistant
 ## Acceptance tests
 
 `acceptance/` drives the release build on an emulator with Google Play, the way a person does:
-the permission guide, the proxy and ADB switches in the app and in the tiles, Japanese, the links, the licenses and
-landscape. [GitHub Actions](.github/workflows/acceptance.yml) runs all of them for every pull
+the permission guide, the proxy and ADB switches in the app and in the tiles, Japanese, the links, the licenses, landscape,
+and folding, rotation and a change of the language while the app is open. [GitHub Actions](.github/workflows/acceptance.yml) runs all of them for every pull
 request and for `main`. The latest results, with a screenshot of each step, are in the
 [acceptance-results](https://github.com/75py/DebugAssistant/tree/acceptance-results) branch.
 
