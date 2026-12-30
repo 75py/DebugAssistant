@@ -56,6 +56,8 @@ class AcceptanceTest {
         device.executeShellCommand("pm revoke $APP $PERMISSION")
         device.executeShellCommand("settings delete global http_proxy")
         goHome()
+        // One second after clearing, Android kills what is left of the app, even if it was opened again.
+        Thread.sleep(2_000)
     }
 
     @After
