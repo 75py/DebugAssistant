@@ -78,7 +78,11 @@ and folding, rotation and a change of the language while the app is open. [GitHu
 request and for `main`. The latest results, with a screenshot of each step, are in the
 [acceptance-results](https://github.com/75py/DebugAssistant/tree/acceptance-results) branch.
 
-If you change a screen or a feature, change its test in the same pull request. Not covered: real
+[CHECKLIST.md](acceptance/CHECKLIST.md) (in Japanese) lists what the app should do and which test
+checks it. The results page shows it with the results, and which screens changed since the last
+passing run on `main`. A change on a screen does not fail the run.
+
+If you change a screen or a feature, change its test and CHECKLIST.md in the same pull request. Not covered: real
 devices and a real age signal response.
 
 ## Release notes
