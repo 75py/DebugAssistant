@@ -12,6 +12,10 @@ mkdir -p "$ANDROID_AVD_HOME"
 
 yes | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null || true
 echo no | "$tools/avdmanager" create avd --force --name acceptance --package "$image" --device pixel_7
+# Create the key before the emulator starts. When both create one at the same moment, the emulator
+# trusts the wrong key and stays "unauthorized".
+[ -f "$HOME/.android/adbkey" ] || "$adb" keygen "$HOME/.android/adbkey"
+"$adb" start-server
 "$ANDROID_HOME/emulator/emulator" -avd acceptance -memory 4096 -cores 4 -no-window -no-audio \
   -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
 trap '"$adb" emu kill > /dev/null 2>&1 || true' EXIT
