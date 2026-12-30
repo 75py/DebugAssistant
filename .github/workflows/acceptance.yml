@@ -35,7 +35,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.pull_request.number }}/files" -q '.[].filename')
-          if grep -qvE '\.md$|^docs/' <<< "$files"; then docs_only=false; else docs_only=true; fi
+          # The tests check acceptance/CHECKLIST.md too, so it is not only a document.
+          if grep -qvE '\.md$|^docs/' <<< "$files" || grep -q '^acceptance/' <<< "$files"; then docs_only=false; else docs_only=true; fi
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
 
   acceptance:

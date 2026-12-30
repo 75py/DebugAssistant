@@ -118,6 +118,8 @@ def differences():
     new = {name: report / name for names in shots.values() for name in names}
     for name in sorted(old.keys() | new.keys()):
         if name not in new or name not in old:
+            if name in old:
+                shutil.copy(old[name], report / f"before-{name}")
             found.append((name, 1.0, "なくなった画面" if name not in new else "新しい画面"))
             continue
         if old[name].read_bytes() == new[name].read_bytes():
