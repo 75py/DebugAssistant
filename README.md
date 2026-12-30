@@ -73,13 +73,13 @@ debugassistant
 ## Acceptance tests
 
 `acceptance/` drives the release build on an emulator with Google Play, the way a person does:
-the permission guide, the proxy switch in the app and in the tile, the links, the licenses and
+the permission guide, the proxy and ADB switches in the app and in the tiles, the links, the licenses and
 landscape. [GitHub Actions](.github/workflows/acceptance.yml) runs all of them for every pull
 request and for `main`. The latest results, with a screenshot of each step, are in the
 [acceptance-results](https://github.com/75py/DebugAssistant/tree/acceptance-results) branch.
 
 If you change a screen or a feature, change its test in the same pull request. Not covered: real
-devices, a real age signal response, and turning ADB off, which would disconnect the test itself.
+devices and a real age signal response.
 
 ## Age signal (California)
 
