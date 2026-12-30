@@ -75,7 +75,9 @@ class AcceptanceTest {
         screenshot("no-permission")
         assertFalse("The proxy fields must be disabled", field("Proxy Host").isEnabled)
         tap(By.textContains("adb shell pm grant $APP"))
-        find(By.pkg(SHARE_SHEET).text("Share"))
+        // Which part of Android shows the list differs between versions, so look for what it says.
+        find(By.text("Share"))
+        find(By.text("Bluetooth"))
         screenshot("command-shared")
         device.pressBack()
 
@@ -288,7 +290,6 @@ class AcceptanceTest {
         const val PRIVACY_POLICY = "https://www.nagopy.com/privacy-policy/"
         const val APP = "com.nagopy.android.debugassistant"
         const val PERMISSION = "android.permission.WRITE_SECURE_SETTINGS"
-        const val SHARE_SHEET = "com.android.intentresolver"
         val PROXY_TILE: BySelector = By.pkg("com.android.systemui").descContains("Proxy")
         const val SETTLE = 1_500L
         const val SHORT = 3_000L
