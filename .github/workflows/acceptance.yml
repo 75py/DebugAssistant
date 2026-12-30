@@ -1,0 +1,86 @@
+# Drives the release build on an emulator with Google Play. Green means every step in
+# acceptance/ worked. The results, with a screenshot of each step, are in the acceptance-results
+# branch (latest run only) and in the "acceptance-results" artifact of each run.
+name: Acceptance tests
+
+on:
+  pull_request:
+    paths-ignore: ['**/*.md', 'docs/**']
+  # Always runs on main: the release workflow looks at the checks of the released commit.
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acceptance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build the app and the tests
+        run: ./gradlew :app:assembleAcceptance :acceptance:assembleAcceptance --console=plain
+      - name: Run the acceptance tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          disable-animations: true
+          script: ./gradlew :acceptance:connectedAcceptanceAndroidTest --console=plain
+      - name: Write the report
+        if: always()
+        run: python3 scripts/acceptance-report.py acceptance/build/outputs acceptance-results
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: acceptance-results
+          path: acceptance-results
+          if-no-files-found: error
+          retention-days: 90
+
+  # Puts the latest results in the acceptance-results branch, where GitHub shows them as a page.
+  # A separate job, because only this one may write to the repository.
+  publish:
+    needs: acceptance
+    if: >-
+      !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: acceptance-results
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: acceptance-results
+          path: results
+      - name: Replace the branch with these results
+        working-directory: results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q -b acceptance-results
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm "Acceptance test results of run $GITHUB_RUN_ID"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" acceptance-results
