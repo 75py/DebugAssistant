@@ -62,6 +62,7 @@ class AcceptanceTest {
     fun cleanUp() {
         device.executeShellCommand("cmd statusbar collapse")
         device.executeShellCommand("settings delete global http_proxy")
+        device.executeShellCommand("cmd locale set-app-locales $APP --user 0")
         device.setOrientationNatural()
         device.unfreezeRotation()
     }
@@ -73,6 +74,43 @@ class AcceptanceTest {
         find(By.textContains("adb shell pm grant $APP"))
         screenshot("no-permission")
         assertFalse("The proxy fields must be disabled", field("Proxy Host").isEnabled)
+        tap(By.textContains("adb shell pm grant $APP"))
+        find(By.pkg(SHARE_SHEET).textContains("adb shell pm grant $APP $PERMISSION"))
+        screenshot("command-shared")
+        device.pressBack()
+
+        // The app notices the permission when the person comes back.
+        device.pressHome()
+        grantPermission()
+        openApp(fresh = false)
+        assertTrue("The explanation is still there", device.wait(Until.gone(By.textContains("is not granted")), TIMEOUT))
+        assertTrue("The proxy fields must be enabled", field("Proxy Host").isEnabled)
+        screenshot("permission-granted")
+    }
+
+    @Test
+    fun tileDoesNothingBeforeTheSetup() {
+        showProxyTile()
+        tap(PROXY_TILE)
+        screenshot("no-permission")
+        device.executeShellCommand("cmd statusbar collapse")
+        grantPermission()
+        device.executeShellCommand("cmd statusbar expand-settings")
+        tap(PROXY_TILE)
+        screenshot("no-proxy-entered")
+        assertProxy("null")
+    }
+
+    @Test
+    fun japaneseIsShown() {
+        device.executeShellCommand("cmd locale set-app-locales $APP --user 0 --locales ja-JP")
+        openApp()
+        find(By.textContains("パーミッションが許可されていません"))
+        screenshot("no-permission")
+        grantPermission()
+        openApp()
+        scrollTo("オープンソースライセンス")
+        screenshot("japanese")
     }
 
     @Test
@@ -99,18 +137,26 @@ class AcceptanceTest {
         grantPermission()
         openApp()
         enterProxy()
-        val tile = "$APP/$APP.ui.tile.ProxyTileService"
-        device.executeShellCommand("cmd statusbar add-tile $tile")
-        device.executeShellCommand("cmd statusbar expand-settings")
-        val proxyTile = By.descContains("Proxy").clickable(true)
-        find(proxyTile)
+        showProxyTile()
         screenshot("tiles")
-        tap(proxyTile)
+        tap(PROXY_TILE)
         assertProxy("10.0.2.2:8080")
         screenshot("tile-on")
-        tap(proxyTile)
+        // The app shows what the tile did.
+        device.executeShellCommand("cmd statusbar collapse")
+        openApp(fresh = false)
+        find(By.pkg(APP).checkable(true).checked(true).hasDescendant(By.text("Use Proxy")))
+        screenshot("app-after-the-tile")
+        device.executeShellCommand("cmd statusbar expand-settings")
+        tap(PROXY_TILE)
         assertProxy(":0")
         screenshot("tile-off")
+    }
+
+    private fun showProxyTile() {
+        device.executeShellCommand("cmd statusbar add-tile $APP/$APP.ui.tile.ProxyTileService")
+        device.executeShellCommand("cmd statusbar expand-settings")
+        find(PROXY_TILE)
     }
 
     @Test
@@ -157,10 +203,10 @@ class AcceptanceTest {
         throw AssertionError("The app did not turn to landscape")
     }
 
-    private fun openApp() {
+    private fun openApp(fresh: Boolean = true) {
         val intent = instrumentation.context.packageManager.getLaunchIntentForPackage(APP)
         assertNotNull("$APP has no launcher icon", intent)
-        instrumentation.context.startActivity(intent!!.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        instrumentation.context.startActivity(if (fresh) intent!!.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK) else intent!!)
         find(By.pkg(APP).text("Debug Assistant"))
     }
 
@@ -241,6 +287,8 @@ class AcceptanceTest {
         const val PRIVACY_POLICY = "https://www.nagopy.com/privacy-policy/"
         const val APP = "com.nagopy.android.debugassistant"
         const val PERMISSION = "android.permission.WRITE_SECURE_SETTINGS"
+        const val SHARE_SHEET = "com.android.intentresolver"
+        val PROXY_TILE: BySelector = By.descContains("Proxy").clickable(true)
         const val SETTLE = 1_500L
         const val SHORT = 3_000L
         const val TIMEOUT = 20_000L
