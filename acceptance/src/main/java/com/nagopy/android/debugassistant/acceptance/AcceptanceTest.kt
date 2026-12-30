@@ -101,6 +101,7 @@ class AcceptanceTest {
         device.executeShellCommand("cmd statusbar add-tile $tile")
         device.executeShellCommand("cmd statusbar expand-settings")
         val proxyTile = By.descContains("Proxy").clickable(true)
+        find(proxyTile)
         screenshot("tiles")
         find(proxyTile).click()
         assertProxy("10.0.2.2:8080")
@@ -181,6 +182,7 @@ class AcceptanceTest {
 
     private fun screenshot(step: String) {
         device.waitForIdle()
+        Thread.sleep(SETTLE) // Rotation, switches and tiles are drawn a little later.
         device.takeScreenshot(output("%02d-%s.png".format(++shots, step)), 0.5f, 90)
     }
 
@@ -195,6 +197,7 @@ class AcceptanceTest {
     private companion object {
         const val APP = "com.nagopy.android.debugassistant"
         const val PERMISSION = "android.permission.WRITE_SECURE_SETTINGS"
+        const val SETTLE = 1_500L
         const val SHORT = 3_000L
         const val TIMEOUT = 20_000L
         const val POLL = 500L
