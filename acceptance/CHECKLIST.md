@@ -23,7 +23,7 @@
 | 5 | 「Use Proxy」をオフにする | 端末のプロキシが解除される | 自動 | `appTurnsProxyOnAndOffAndKeepsTheInput` 02 |
 | 6 | アプリを終了して、もう一度開く | 入力したホストとポートが残っている | 自動 | `appTurnsProxyOnAndOffAndKeepsTheInput` 03 |
 | 7 | クイック設定の「Proxy」タイルをタップする | プロキシのオンとオフが切り替わる | 自動 | `tileTurnsProxyOnAndOff` 02 04 |
-| 8 | タイルで切り替えてからアプリに戻る | アプリの表示も切り替わっている | 自動 | `tileTurnsProxyOnAndOff` 03 |
+| 8 | アプリを開いたままタイルで切り替える。ホーム画面へ移ってからアプリに戻る | どちらでも、アプリの表示も切り替わっている | 自動 | `tileTurnsProxyOnAndOff` 03 |
 | 9 | 許可を与える前や、ホストとポートを入力する前に、タイルをタップする | 何も変わらない | 自動 | `tileDoesNothingBeforeTheSetup` 01 02 |
 
 ## ADB
