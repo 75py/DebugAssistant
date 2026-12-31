@@ -61,6 +61,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Build the app and the tests
         run: ./gradlew :app:assembleAcceptance :acceptance:assembleAcceptance --console=plain
+      # The build above has the same content as the release build.
+      - name: Check that the app cannot use the network
+        run: scripts/check-no-internet.sh app/build/outputs/apk/acceptance/app-acceptance.apk
       - name: Run the acceptance tests
         run: >-
           scripts/run-on-emulator.sh sh -c

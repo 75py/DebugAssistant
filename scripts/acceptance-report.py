@@ -24,11 +24,14 @@ before = pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else None
 SMALL = 0.003  # A change of less than this share of the screen is listed as a small one.
 
 outputs = module / "build" / "outputs"
+only = os.environ.get("ACCEPTANCE_ONLY")  # The annotation of the tests that ran, when these are not all.
 expected = collections.Counter(
     name for f in (module / "src").rglob("*.kt") for name in re.findall(r"@Test\s+fun (\w+)", f.read_text())
 )
 for script in (module.parent / "scripts").glob("*-test.py"):
     expected.update(re.findall(r'^NAME = "(\w+)"', script.read_text(), re.M))
+if only:
+    expected = collections.Counter(name for f in (module / "src").rglob("*.kt") for name in re.findall(rf"@{only}\s+@Test\s+fun (\w+)", f.read_text()))
 ran, passed, problems = collections.Counter(), collections.Counter(), []
 report.mkdir(parents=True, exist_ok=True)
 files = sorted(p for p in outputs.rglob("*") if p.parent.name != "logcat" and p.suffix in (".png", ".xml", ".txt"))
@@ -72,7 +75,7 @@ def picture(name, width=130):
 # The list of what the app should do, with the result of each line.
 # The last column names a test and, after it, the numbers of the screenshots that show the line.
 checklist, named = [], set()
-for line in (module / "CHECKLIST.md").read_text(encoding="utf-8").splitlines():
+for line in [] if only else (module / "CHECKLIST.md").read_text(encoding="utf-8").splitlines():
     cells = [c.strip() for c in line.strip().strip("|").split("|")]
     if line.startswith("## "):
         checklist += ["", "#" + line, ""]
@@ -98,7 +101,8 @@ for line in (module / "CHECKLIST.md").read_text(encoding="utf-8").splitlines():
         mark = "👤 人が確認" if how != "自動" else "✅" if good else "❌"
         checklist.append(f"| {number} | {action} | {result} | {mark} | {' '.join(picture(p) for p in pictures)} |")
 problems += [f"CHECKLIST.md names {t}, which does not exist." for t in sorted(named - set(expected))]
-problems += [f"CHECKLIST.md does not name {t}." for t in sorted(set(expected) - named)]
+if not only:
+    problems += [f"CHECKLIST.md does not name {t}." for t in sorted(set(expected) - named)]
 
 
 def differences():
@@ -178,7 +182,7 @@ good = not problems and bool(expected)
 print("\n".join([f"{'✅' if good else '❌'} {passed.total()} of {expected.total()} tests passed.", *problems, "", *rows, ""]))
 people = sum("👤" in line for line in checklist)
 page = [
-    "# 受け入れ試験の結果",
+    f"# 受け入れ試験の結果{' (Android API ' + os.environ.get('ANDROID_API', '') + ')' if only else ''}",
     "",
     f"{'✅ 合格' if good else '❌ 不合格'}: {expected.total()}件の試験のうち{passed.total()}件が成功しました。"
     + (f"👤の{people}項目は自動では試せません。" if people else ""),
@@ -189,7 +193,9 @@ if "GITHUB_RUN_ID" in os.environ:
     env = os.environ
     repo = f"{env['GITHUB_SERVER_URL']}/{env['GITHUB_REPOSITORY']}"
     page += [f"`{env.get('GITHUB_HEAD_REF') or env['GITHUB_REF_NAME']}`, [run]({repo}/actions/runs/{env['GITHUB_RUN_ID']})", ""]
-page += [*changes, "## 「こう動くべき」の一覧", *checklist, "", "## 試験ごとの画面", ""]
+if not only:
+    page += [*changes, "## 「こう動くべき」の一覧", *checklist, ""]
+page += ["## 試験ごとの画面", ""]
 (report / "README.md").write_text("\n".join(page + sections), encoding="utf-8")
 if path := os.environ.get("GITHUB_STEP_SUMMARY"):
     with open(path, "a", encoding="utf-8") as f:

@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Starts an emulator of a foldable phone with Google Play, runs the given command and stops the emulator.
+# With ANDROID_API=<level>, it is an ordinary phone with that version of Android.
 # Usage: run-on-emulator.sh <command...>   (needs ANDROID_HOME and KVM)
 set -euo pipefail
 
 # The display service of the 36.1 and 37 images crashes over and over with a software GPU.
-image="system-images;android-36;google_apis_playstore;x86_64"
+api="${ANDROID_API:-36}"
+if [ "$api" -ge 28 ]; then flavor=google_apis_playstore; else flavor=google_apis; fi
+image="system-images;android-$api;$flavor;x86_64"
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
 # avdmanager and the emulator do not agree on the default place.
@@ -34,9 +37,11 @@ hw.sensor.hinge.areas=1038-0-0-2152
 hw.sensor.hinge.fold_to_displayRegion.0.1_at_posture=1
 hw.sensor.hinge_angles_posture_definitions=0-30, 30-150, 150-180
 hw.sensor.posture_list=1, 2, 3'
-grep -vFf <(sed 's/=.*/=/' <<< "$foldable") "$config" > "$config.new" || true
-echo "$foldable" >> "$config.new"
-mv "$config.new" "$config"
+if [ "$api" = 36 ]; then
+  grep -vFf <(sed 's/=.*/=/' <<< "$foldable") "$config" > "$config.new" || true
+  echo "$foldable" >> "$config.new"
+  mv "$config.new" "$config"
+fi
 # Create the key before the emulator starts. When both create one at the same moment, the emulator
 # trusts the wrong key and stays "unauthorized".
 [ -f "$HOME/.android/adbkey" ] || "$adb" keygen "$HOME/.android/adbkey"
