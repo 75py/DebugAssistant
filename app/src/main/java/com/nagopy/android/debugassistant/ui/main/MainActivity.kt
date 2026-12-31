@@ -1,6 +1,10 @@
 package com.nagopy.android.debugassistant.ui.main
 
+import android.database.ContentObserver
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -52,6 +56,13 @@ class MainActivity : ComponentActivity() {
 
     private val mainViewModel: MainViewModel by viewModel()
 
+    /** The tiles and adb can change the settings while this screen stays in front. */
+    private val settingsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            mainViewModel.updateStatus()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -81,6 +92,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        for (name in listOf(Settings.Global.HTTP_PROXY, Settings.Global.ADB_ENABLED)) {
+            contentResolver.registerContentObserver(Settings.Global.getUriFor(name), false, settingsObserver)
+        }
+    }
+
+    override fun onStop() {
+        contentResolver.unregisterContentObserver(settingsObserver)
+        super.onStop()
     }
 
     override fun onResume() {

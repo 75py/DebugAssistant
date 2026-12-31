@@ -155,8 +155,9 @@ class AcceptanceTest {
         tap(PROXY_TILE)
         assertProxy("10.0.2.2:8080")
         screenshot("tile-on")
-        // The app shows what the tile did.
+        // The app shows what the tile did, already while it stays open behind the tiles.
         device.executeShellCommand("cmd statusbar collapse")
+        find(By.pkg(APP).checkable(true).checked(true).hasDescendant(By.text("Use Proxy")))
         goHome()
         openApp(fresh = false)
         find(By.pkg(APP).checkable(true).checked(true).hasDescendant(By.text("Use Proxy")))

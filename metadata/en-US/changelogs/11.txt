@@ -2,4 +2,5 @@
 • Fixed the top of the open source licenses screen being hidden behind the status bar.
 • Fixed a crash when opening a link on a device without a browser. The link is now copied instead.
 • Added a link to the privacy policy.
+• Fixed the switches in the app not following when a tile was tapped while the app was open.
 • Only where the law requires it, such as California, the app now asks Google Play for an age range. The answer is not stored or used.
