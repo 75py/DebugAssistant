@@ -5,3 +5,11 @@ updates:
     target-branch: "update-dependencies"
     schedule:
       interval: "weekly"
+  # GitHub Actions are pinned to commits. Once a month, one pull request updates all of them.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
