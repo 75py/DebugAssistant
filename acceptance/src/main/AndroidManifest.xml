@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- To fold and unfold the emulator through its console. -->
+    <!-- To fold and unfold the emulator through its console.
+         Only this test app has the permission. The app itself must not have it. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- To find the launcher icon of the app under test. -->
     <queries>
