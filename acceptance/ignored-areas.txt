@@ -1,0 +1,22 @@
+# What changes by itself between two runs. The comparison with the screenshots of main ignores it.
+# <screenshot> <left> <top> <right> <bottom>, in points of the picture. "*" stands for any text, and
+# a negative number counts from the right or bottom edge.
+#
+# Icons of the status bar, and the line at the bottom that belongs to Android.
+* -130 24 9999 48
+* 0 -18 9999 9999
+# These pictures have twice the size: the emulator took them.
+appAndTileTurnAdbOffAndOn-0 -260 40 9999 100
+appAndTileTurnAdbOffAndOn-0 0 -60 9999 9999
+# Quick settings: the date, and everything but the tile of the app.
+appAndTileTurnAdbOffAndOn-0[34] 0 0 9999 130
+appAndTileTurnAdbOffAndOn-0[34] 780 320 9999 9999
+appAndTileTurnAdbOffAndOn-0[34] 0 530 9999 9999
+tileDoesNothingBeforeTheSetup-0 0 115 300 150
+tileDoesNothingBeforeTheSetup-0 250 255 9999 380
+tileDoesNothingBeforeTheSetup-0 0 380 9999 9999
+tileTurnsProxyOnAndOff-0[124] 0 115 300 150
+tileTurnsProxyOnAndOff-0[124] 250 255 9999 380
+tileTurnsProxyOnAndOff-0[124] 0 380 9999 9999
+# The apps that Android offers for sharing.
+withoutPermissionExplainsHowToGrantIt-02 0 860 9999 9999

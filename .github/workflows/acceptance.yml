@@ -35,7 +35,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.pull_request.number }}/files" -q '.[].filename')
-          if grep -qvE '\.md$|^docs/' <<< "$files"; then docs_only=false; else docs_only=true; fi
+          # The tests check acceptance/CHECKLIST.md too, so it is not only a document.
+          if grep -qvE '\.md$|^docs/' <<< "$files" || grep -q '^acceptance/' <<< "$files"; then docs_only=false; else docs_only=true; fi
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
 
   acceptance:
@@ -64,9 +65,14 @@ jobs:
         run: >-
           scripts/run-on-emulator.sh sh -c
           './gradlew :acceptance:connectedAcceptanceAndroidTest --console=plain && python3 scripts/adb-switch-test.py'
+      - name: Get the screenshots of main's last passing run
+        if: always()
+        run: |
+          python3 -c 'import PIL' || sudo apt-get install -y -qq python3-pil || true
+          git clone -q --depth 1 -b acceptance-baseline "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" baseline || mkdir baseline
       - name: Write the report and check that every test ran
         if: always()
-        run: python3 scripts/acceptance-report.py acceptance acceptance-results
+        run: python3 scripts/acceptance-report.py acceptance acceptance-results baseline
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -96,9 +102,20 @@ jobs:
         working-directory: results
         env:
           GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.acceptance.result }}
         run: |
-          git init -q -b acceptance-results
-          git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -qm "Acceptance test results of run $GITHUB_RUN_ID"
-          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" acceptance-results
+          # Device logs, screen contents and other files stay in the artifact of the run.
+          find . -type f ! -name README.md ! -name '*.png' -delete
+          publish() {
+            git add -A
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -qm "Acceptance test results of run $GITHUB_RUN_ID"
+            git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "HEAD:refs/heads/$1"
+          }
+          git init -q -b results
+          publish acceptance-results
+          # The next runs compare their screenshots with the last ones of main that passed.
+          if [ "$GITHUB_REF" = refs/heads/main ] && [ "$RESULT" = success ]; then
+            rm -f README.md before-*.png diff-*.png
+            publish acceptance-baseline
+          fi

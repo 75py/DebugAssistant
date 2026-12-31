@@ -1,0 +1,198 @@
+[
+ {
+  "id": "wrong-command",
+  "what": "許可の手順に、違うコマンドを表示する",
+  "expect": [
+   "withoutPermissionExplainsHowToGrantIt"
+  ],
+  "edits": [
+   [
+    "app/src/main/java/com/nagopy/android/debugassistant/ui/main/MainActivity.kt",
+    "text = \"adb shell pm grant ${",
+    "text = \"adb shell pm revoke ${"
+   ]
+  ]
+ },
+ {
+  "id": "command-not-shared",
+  "what": "許可のコマンドを押しても、共有画面が出ない",
+  "expect": [
+   "withoutPermissionExplainsHowToGrantIt"
+  ],
+  "edits": [
+   [
+    "app/src/main/java/com/nagopy/android/debugassistant/ui/main/MainActivity.kt",
+    "Button(onClick = { onAdbCommandClicked() })",
+    "Button(onClick = { })"
+   ]
+  ]
+ },
+ {
+  "id": "permission-not-noticed",
+  "what": "許可したあとアプリに戻っても、説明が消えない",
+  "expect": [
+   "withoutPermissionExplainsHowToGrantIt"
+  ],
+  "edits": [
+   [
+    "app/src/main/java/com/nagopy/android/debugassistant/ui/main/MainViewModel.kt",
+    "    fun updateStatus() {\n        updatePermissionStatus()\n",
+    "    fun updateStatus() {\n"
+   ]
+  ]
+ },
+ {
+  "id": "tile-before-setup",
+  "what": "プロキシを入力していなくても、タイルで有効になる",
+  "expect": [
+   "tileDoesNothingBeforeTheSetup"
+  ],
+  "edits": [
+   [
+    "app/src/main/java/com/nagopy/android/debugassistant/ui/tile/ProxyTileService.kt",
+    " &&\n                getUserProxyInfoUseCase.getUserProxyInfo().isAvailable()\n            ",
+    " ||\n                getUserProxyInfoUseCase.getUserProxyInfo().isAvailable()\n            "
+   ]
+  ]
+ },
+ {
+  "id": "japanese-missing",
+  "what": "日本語の文言が抜けて英語になる",
+  "expect": [
+   "japaneseIsShown"
+  ],
+  "edits": [
+   [
+    "app/src/main/res/values-ja/strings.xml",
+    "    <string name=\"licenses\">オープンソースライセンス</string>\n",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "proxy-swapped",
+  "what": "ホストとポートを逆に設定する",
+  "expect": [
+   "appTurnsProxyOnAndOffAndKeepsTheInput",
+   "tileTurnsProxyOnAndOff"
+  ],
+  "edits": [
+   [
+    "domain/usecase/src/main/java/com/nagopy/android/debugassistant/domain/usecase/interactor/EnableProxyInteractor.kt",
+    "\"$host:$port\"",
+    "\"$port:$host\""
+   ]
+  ]
+ },
+ {
+  "id": "proxy-stays-on",
+  "what": "プロキシを無効にしても、設定が残る",
+  "expect": [
+   "appTurnsProxyOnAndOffAndKeepsTheInput",
+   "tileTurnsProxyOnAndOff"
+  ],
+  "edits": [
+   [
+    "domain/usecase/src/main/java/com/nagopy/android/debugassistant/domain/usecase/interactor/DisableProxyInteractor.kt",
+    "GlobalSettingsRepository.DISABLE_PROXY_VALUE",
+    "globalSettingsRepository.getString(Settings.Global.HTTP_PROXY)"
+   ]
+  ]
+ },
+ {
+  "id": "port-not-saved",
+  "what": "アプリを閉じると、ポートの入力が消える",
+  "expect": [
+   "appTurnsProxyOnAndOffAndKeepsTheInput"
+  ],
+  "edits": [
+   [
+    "domain/usecase/src/main/java/com/nagopy/android/debugassistant/domain/usecase/interactor/PutUserProxyInfoInteractor.kt",
+    "        userPreferencesRepository.proxyPort = proxyInfo.port\n",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "app-ignores-tile",
+  "what": "タイルで切り替えたあと、アプリの表示が古いまま",
+  "expect": [
+   "tileTurnsProxyOnAndOff"
+  ],
+  "edits": [
+   [
+    "app/src/main/java/com/nagopy/android/debugassistant/ui/main/MainViewModel.kt",
+    "        updatePermissionStatus()\n        updateProxyStatus()\n",
+    "        updatePermissionStatus()\n"
+   ]
+  ]
+ },
+ {
+  "id": "wrong-link",
+  "what": "使い方のリンクが違うページを開く",
+  "expect": [
+   "linksAndLicensesOpen"
+  ],
+  "edits": [
+   [
+    "app/src/main/java/com/nagopy/android/debugassistant/ui/main/MainViewModel.kt",
+    "https://github.com/75py/DebugAssistant#install",
+    "https://github.com/75py/DebugAssistant"
+   ]
+  ]
+ },
+ {
+  "id": "no-scroll",
+  "what": "画面が縦に動かず、横向きで下のボタンに届かない",
+  "expect": [
+   "landscapeReachesTheLastButton"
+  ],
+  "edits": [
+   [
+    "app/src/main/java/com/nagopy/android/debugassistant/ui/main/MainActivity.kt",
+    "            .padding(16.dp)\n            .verticalScroll(rememberScrollState())",
+    "            .padding(16.dp)"
+   ]
+  ]
+ },
+ {
+  "id": "adb-switch-dead",
+  "what": "ADBをオフにしてもオフにならない",
+  "expect": [
+   "appAndTileTurnAdbOffAndOn"
+  ],
+  "edits": [
+   [
+    "domain/usecase/src/main/java/com/nagopy/android/debugassistant/domain/usecase/interactor/DisableAdbInteractor.kt",
+    "GlobalSettingsRepository.SETTING_OFF",
+    "GlobalSettingsRepository.SETTING_ON"
+   ]
+  ]
+ },
+ {
+  "id": "lost-when-redrawn",
+  "what": "画面の向きなどが変わると、プロキシが無効になる",
+  "expect": [
+   "inputStaysWhenTheDeviceChanges"
+  ],
+  "edits": [
+   [
+    "app/src/main/java/com/nagopy/android/debugassistant/ui/main/MainActivity.kt",
+    "        if (savedInstanceState == null) {\n            requestAgeSignal(this)\n        }",
+    "        if (savedInstanceState == null) {\n            requestAgeSignal(this)\n        } else {\n            mainViewModel.onProxySwitchClicked(false)\n        }"
+   ]
+  ]
+ },
+ {
+  "id": "look-invisible-warning",
+  "what": "【見た目だけ】赤い注意書きが背景と同じ色で見えない",
+  "expect": [],
+  "edits": [
+   [
+    "app/src/main/java/com/nagopy/android/debugassistant/ui/main/MainActivity.kt",
+    "text = stringResource(id = R.string.caution_http_proxy),\n            color = Color.Red",
+    "text = stringResource(id = R.string.caution_http_proxy),\n            color = androidx.compose.material.MaterialTheme.colors.background"
+   ]
+  ]
+ }
+]

@@ -54,6 +54,18 @@ def screenshot(step):
         shutil.copy(source, output / f"{NAME}-{shots:02d}-{step}.png")
 
 
+def fix_status_bar():
+    """The same status bar each time, so that the screenshots of two runs can be compared."""
+    for demo in (
+        "enter",
+        "clock -e hhmm 1200",
+        "network -e wifi show -e level 4 -e fully true -e mobile hide",
+        "battery -e level 100 -e plugged false",
+        "notifications -e visible false",
+    ):
+        adb("shell", f"am broadcast -a com.android.systemui.demo -e command {demo}")
+
+
 def find(what, matches):
     """The middle of the first thing on the screen that matches."""
     found = []
@@ -117,6 +129,7 @@ def stays_disconnected():
 def turn_off_and_on(point, name):
     if not connected() or adb("shell", "settings get global adb_enabled").strip() != "1":
         raise AssertionError(f"ADB was not on before the {name} was used")
+    fix_status_bar()  # Now, because ADB is off for the first screenshot.
     tap(point)
     wait(f"ADB turned off by the {name}", stays_disconnected)
     screenshot(f"{name}-off")
@@ -128,7 +141,18 @@ def turn_off_and_on(point, name):
     screenshot(f"{name}-on")
 
 
+def unfold():
+    """The console taps and takes screenshots in the coordinates of the inner display."""
+    adb("emu", "unfold")
+    # The other display stays in the list, but off.
+    size = re.compile(r"DisplayDeviceInfo\{.*? (\d+ x \d+),.*?, state (\w+)")
+    wait("inner display", lambda: ("2076 x 2152", "ON") in size.findall(adb("shell", "dumpsys display")))
+    adb("shell", "input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
+    time.sleep(3)
+
+
 def test():
+    unfold()
     apk = next((root / "app/build/outputs/apk/acceptance").glob("*.apk"))
     adb("install", "-r", str(apk))
     adb("shell", f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS")

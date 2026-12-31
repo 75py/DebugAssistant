@@ -1,6 +1,7 @@
 package com.nagopy.android.debugassistant.acceptance
 
 import android.content.Intent
+import android.os.LocaleList
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -10,6 +11,8 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import java.io.File
+import java.net.Socket
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,7 +25,6 @@ import org.junit.rules.TestName
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 import org.junit.runner.RunWith
-import java.io.File
 
 /** One test per thing a person can do with the app. Every step leaves a screenshot. */
 @RunWith(AndroidJUnit4::class)
@@ -50,18 +52,24 @@ class AcceptanceTest {
     /** A fresh install: no saved input, no permission, no proxy. */
     @Before
     fun startFresh() {
+        fold()
         device.wakeUp()
         device.executeShellCommand("logcat -c")
         device.executeShellCommand("pm clear $APP")
         device.executeShellCommand("pm revoke $APP $PERMISSION")
         device.executeShellCommand("settings delete global http_proxy")
-        device.pressHome()
+        goHome()
+        // One second after clearing, Android kills what is left of the app, even if it was opened again.
+        Thread.sleep(2_000)
     }
 
     @After
     fun cleanUp() {
+        setLanguage("en-US")
+        fold()
         device.executeShellCommand("cmd statusbar collapse")
         device.executeShellCommand("settings delete global http_proxy")
+        device.executeShellCommand("cmd locale set-app-locales $APP --user 0")
         device.setOrientationNatural()
         device.unfreezeRotation()
     }
@@ -73,6 +81,45 @@ class AcceptanceTest {
         find(By.textContains("adb shell pm grant $APP"))
         screenshot("no-permission")
         assertFalse("The proxy fields must be disabled", field("Proxy Host").isEnabled)
+        tap(By.textContains("adb shell pm grant $APP"))
+        // Which part of Android shows the list differs between versions, so look for what it says.
+        find(By.text("Share"))
+        find(By.text("Bluetooth"))
+        screenshot("command-shared")
+        device.pressBack()
+
+        // The app notices the permission when the person comes back.
+        goHome()
+        grantPermission()
+        openApp(fresh = false)
+        assertTrue("The explanation is still there", device.wait(Until.gone(By.textContains("is not granted")), TIMEOUT))
+        assertTrue("The proxy fields must be enabled", field("Proxy Host").isEnabled)
+        screenshot("permission-granted")
+    }
+
+    @Test
+    fun tileDoesNothingBeforeTheSetup() {
+        showProxyTile()
+        tap(PROXY_TILE)
+        screenshot("no-permission")
+        device.executeShellCommand("cmd statusbar collapse")
+        grantPermission()
+        openTiles()
+        tap(PROXY_TILE)
+        screenshot("no-proxy-entered")
+        assertProxy("null")
+    }
+
+    @Test
+    fun japaneseIsShown() {
+        device.executeShellCommand("cmd locale set-app-locales $APP --user 0 --locales ja-JP")
+        openApp()
+        find(By.textContains("パーミッションが許可されていません"))
+        screenshot("no-permission")
+        grantPermission()
+        openApp()
+        scrollTo("オープンソースライセンス")
+        screenshot("japanese")
     }
 
     @Test
@@ -99,18 +146,63 @@ class AcceptanceTest {
         grantPermission()
         openApp()
         enterProxy()
-        val tile = "$APP/$APP.ui.tile.ProxyTileService"
-        device.executeShellCommand("cmd statusbar add-tile $tile")
-        device.executeShellCommand("cmd statusbar expand-settings")
-        val proxyTile = By.descContains("Proxy").clickable(true)
-        find(proxyTile)
+        showProxyTile()
         screenshot("tiles")
-        tap(proxyTile)
+        tap(PROXY_TILE)
         assertProxy("10.0.2.2:8080")
         screenshot("tile-on")
-        tap(proxyTile)
+        // The app shows what the tile did.
+        device.executeShellCommand("cmd statusbar collapse")
+        goHome()
+        openApp(fresh = false)
+        find(By.pkg(APP).checkable(true).checked(true).hasDescendant(By.text("Use Proxy")))
+        screenshot("app-after-the-tile")
+        openTiles()
+        tap(PROXY_TILE)
         assertProxy(":0")
         screenshot("tile-off")
+    }
+
+    /** Each of these changes makes Android draw the app again. */
+    @Test
+    fun inputStaysWhenTheDeviceChanges() {
+        grantPermission()
+        openApp()
+        enterProxy()
+        tap(By.text("Use Proxy"))
+        assertProxy("10.0.2.2:8080")
+        val changes = listOf<Pair<String, () -> Unit>>(
+            "unfolded" to { unfold() },
+            "folded" to { fold() },
+            "landscape" to {
+                device.setOrientationLandscape()
+                waitForLandscape()
+            },
+            "portrait" to { device.setOrientationNatural() },
+            "japanese" to { setLanguage("ja-JP") },
+        )
+        for ((name, change) in changes) {
+            change()
+            if (name == "japanese") find(By.textContains("組織の管理者"))
+            scrollTo("10.0.2.2")
+            scrollTo("8080")
+            scrollTo("Use Proxy")
+            find(By.pkg(APP).checkable(true).checked(true).hasDescendant(By.text("Use Proxy")))
+            screenshot(name)
+        }
+        assertProxy("10.0.2.2:8080")
+    }
+
+    /** The home key works a little later and could then close the app that a test has just opened. */
+    private fun goHome() {
+        device.executeShellCommand("cmd statusbar collapse")
+        device.executeShellCommand("am start -W -a android.intent.action.MAIN -c android.intent.category.HOME")
+    }
+
+    private fun showProxyTile() {
+        device.executeShellCommand("cmd statusbar add-tile $APP/$APP.ui.tile.ProxyTileService")
+        openTiles()
+        find(PROXY_TILE)
     }
 
     @Test
@@ -157,10 +249,10 @@ class AcceptanceTest {
         throw AssertionError("The app did not turn to landscape")
     }
 
-    private fun openApp() {
+    private fun openApp(fresh: Boolean = true) {
         val intent = instrumentation.context.packageManager.getLaunchIntentForPackage(APP)
         assertNotNull("$APP has no launcher icon", intent)
-        instrumentation.context.startActivity(intent!!.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        instrumentation.context.startActivity(if (fresh) intent!!.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK) else intent!!)
         find(By.pkg(APP).text("Debug Assistant"))
     }
 
@@ -194,6 +286,18 @@ class AcceptanceTest {
         return find(By.text(text))
     }
 
+    /** Android ignores the command while the panel is still closing. */
+    private fun openTiles(tile: BySelector = PROXY_TILE) {
+        repeat(3) {
+            device.executeShellCommand("cmd statusbar expand-settings")
+            if (device.wait(Until.hasObject(tile), 2 * SHORT)) {
+                // The first command sometimes opens the notifications only, with a few tiles above them.
+                device.executeShellCommand("cmd statusbar expand-settings")
+                return Thread.sleep(SETTLE) // Tiles take no taps while the panel opens.
+            }
+        }
+    }
+
     /** Makes [LinkActivity] the browser. Call it before tapping a link. */
     private fun catchLinks() = device.executeShellCommand(
         "cmd role add-role-holder android.app.role.BROWSER ${instrumentation.context.packageName}",
@@ -215,13 +319,73 @@ class AcceptanceTest {
         find(selector).click()
     }
 
+    /** Closes the device with its hinge, so Android switches to the cover display. */
+    private fun fold() = moveHinge("fold") { it < INNER_WIDTH_DP }
+
+    private fun unfold() = moveHinge("unfold") { it >= INNER_WIDTH_DP }
+
+    private fun moveHinge(command: String, expected: (Int) -> Boolean) {
+        val answer = Socket("10.0.2.2", CONSOLE_PORT).use { console ->
+            console.soTimeout = TIMEOUT.toInt()
+            val token = device.executeShellCommand("cat /data/local/tmp/console-token").trim()
+            console.outputStream.write("auth $token\n$command\nquit\n".toByteArray())
+            console.inputStream.bufferedReader().readText()
+        }
+        assertFalse("The emulator did not $command: $answer", "KO" in answer)
+        val end = System.currentTimeMillis() + TIMEOUT
+        while (!expected(device.displaySizeDp.run { minOf(x, y) })) {
+            assertTrue(
+                "The display did not change after $command: ${device.displaySizeDp}, " +
+                    device.executeShellCommand("cmd device_state state"),
+                System.currentTimeMillis() < end,
+            )
+            Thread.sleep(POLL)
+        }
+        // Closing can turn the screen off.
+        device.wakeUp()
+        device.executeShellCommand("wm dismiss-keyguard")
+        device.waitForIdle()
+    }
+
+    /** Changes the language of the whole device, like a person does in the settings. */
+    private fun setLanguage(tag: String) {
+        val automation = instrumentation.uiAutomation
+        device.executeShellCommand("appops set ${instrumentation.context.packageName} WRITE_SETTINGS allow")
+        automation.adoptShellPermissionIdentity("android.permission.CHANGE_CONFIGURATION", "android.permission.WRITE_SETTINGS")
+        try {
+            Class.forName("com.android.internal.app.LocalePicker")
+                .getMethod("updateLocales", LocaleList::class.java)
+                .invoke(null, LocaleList.forLanguageTags(tag))
+        } finally {
+            automation.dropShellPermissionIdentity()
+        }
+        device.waitForIdle()
+    }
+
+    /**
+     * On a busy machine, Android can ask whether to close the home app, and this covers every other screen.
+     * Only for the home app: when the tested app does not respond, the test must fail.
+     */
+    private fun letTheHomeAppContinue() {
+        if (!device.hasObject(By.text("Pixel Launcher isn't responding"))) return
+        device.findObject(By.text("Wait"))?.click()
+        device.waitForIdle()
+    }
+
     private fun find(selector: BySelector): UiObject2 {
-        val found = device.wait(Until.findObject(selector), TIMEOUT)
+        val end = System.currentTimeMillis() + TIMEOUT
+        var found: UiObject2?
+        do {
+            letTheHomeAppContinue() // Android can ask at any moment.
+            found = device.wait(Until.findObject(selector), SHORT)
+        } while (found == null && System.currentTimeMillis() < end)
         assertNotNull("Not on the screen: $selector", found)
-        return found
+        return found!!
     }
 
     private fun screenshot(step: String) {
+        // The same status bar each time, so that the screenshots of two runs can be compared.
+        for (demo in STATUS_BAR) device.executeShellCommand("am broadcast -a com.android.systemui.demo -e command $demo")
         device.waitForIdle()
         Thread.sleep(SETTLE) // Rotation, switches and tiles are drawn a little later.
         val file = output("%02d-%s.png".format(++shots, step))
@@ -241,9 +405,19 @@ class AcceptanceTest {
         const val PRIVACY_POLICY = "https://www.nagopy.com/privacy-policy/"
         const val APP = "com.nagopy.android.debugassistant"
         const val PERMISSION = "android.permission.WRITE_SECURE_SETTINGS"
+        val PROXY_TILE: BySelector = By.pkg("com.android.systemui").descContains("Proxy")
         const val SETTLE = 1_500L
         const val SHORT = 3_000L
         const val TIMEOUT = 20_000L
+        const val INNER_WIDTH_DP = 600
+        const val CONSOLE_PORT = 5554
+        val STATUS_BAR = listOf(
+            "enter",
+            "clock -e hhmm 1200",
+            "network -e wifi show -e level 4 -e fully true -e mobile hide",
+            "battery -e level 100 -e plugged false",
+            "notifications -e visible false",
+        )
         const val POLL = 500L
     }
 }
