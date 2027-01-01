@@ -429,5 +429,5 @@ class AcceptanceTest {
     }
 }
 
-/** The test also runs on the oldest Android that the emulator can start. The others run on Android 16 only. */
+/** The test also runs on the oldest Android that the emulator can start. The others run on Android 17 only. */
 annotation class OldestAndroid
