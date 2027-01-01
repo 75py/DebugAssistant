@@ -7,7 +7,7 @@ Assists Android Developers!
 * Proxy toggle in quick settings
 * Adb toggle in quick settings
 
-<img src="images/features_1.png" width="280"> <img src="images/features_2.png" width="280">
+<img src="metadata/en-US/images/phoneScreenshots/1.png" width="280"> <img src="metadata/en-US/images/phoneScreenshots/3.png" width="280">
 
 ## Install
 
