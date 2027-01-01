@@ -4,7 +4,9 @@
 # Usage: run-on-emulator.sh <command...>   (needs ANDROID_HOME and KVM)
 set -euo pipefail
 
-api="${ANDROID_API:-37.2}"
+# Not 37.2, the update of Android 17: its NFC service crashes every few seconds because the emulator has no NFC.
+# That slows the emulator down so much that tests fail now and then.
+api="${ANDROID_API:-37.0}"
 # Since 36.1, the names of the images have a minor version, like 37.0.
 level="${api%.*}"
 if [ "$level" -ge 28 ]; then flavor=google_apis_playstore; else flavor=google_apis; fi

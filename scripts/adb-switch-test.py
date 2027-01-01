@@ -154,11 +154,14 @@ def unfold():
 def close_tip():
     """On a large screen, Android 17 explains desktop windows when the first app opens. The first tap only closes that."""
     def shown():
-        return "Desktop Windowing Education" in adb("shell", "dumpsys window windows")
+        # Part of the system's own window, so only the input system lists it by name.
+        return "Desktop Windowing Education" in adb("shell", "dumpsys input")
     try:
         wait("tip of Android", shown, 20)
     except AssertionError:
-        return  # Android shows it only once.
+        names = re.findall(r"name=('.*?'|\S+)", adb("shell", "dumpsys input"))
+        print(f"Android shows no tip. Windows: {sorted(set(names))}")
+        return
     tap((1500, 1800))  # Nothing of the app is here.
     wait("tip of Android closed", lambda: not shown(), 20)
 
