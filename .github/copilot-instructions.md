@@ -44,7 +44,7 @@ debugassistant/
 
 ### Core Technologies
 - **Kotlin**: Primary programming language
-- **Android SDK**: Compile/Target SDK 36, Min SDK 28
+- **Android SDK**: Compile SDK 37, Target SDK 36, Min SDK 28
 - **Jetpack Compose**: Modern UI toolkit (`compose_version = '1.8.0'`)
 - **Gradle**: Build system with Kotlin DSL support
 

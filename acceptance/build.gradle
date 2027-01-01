@@ -3,12 +3,11 @@
 // the debug key. See "Acceptance tests" in README.md.
 plugins {
     id 'com.android.test'
-    id 'org.jetbrains.kotlin.android'
 }
 
 android {
     namespace = "com.nagopy.android.debugassistant.acceptance"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         minSdk = 28
         targetSdk = 36
@@ -23,9 +22,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = '17'
     }
     targetProjectPath = ":app"
     // Run the tests in their own process, so the app under test is untouched.
