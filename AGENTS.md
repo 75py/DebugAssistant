@@ -23,7 +23,7 @@ An Android app for developers that switches the HTTP proxy and ADB, in the app a
 
 ## Check your work
 
-JDK 17 and Android SDK 36.
+JDK 17 and Android SDK 37.
 
 ```sh
 ./gradlew testDebugUnitTest detekt

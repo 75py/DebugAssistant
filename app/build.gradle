@@ -1,10 +1,14 @@
 plugins {
     id 'com.android.application'
-    id 'org.jetbrains.kotlin.android'
     id 'org.jetbrains.kotlin.plugin.compose'
     id 'org.jlleitschuh.gradle.ktlint'
     id 'com.google.android.gms.oss-licenses-plugin'
     id 'io.gitlab.arturbosch.detekt'
+}
+
+ktlint {
+    // The version that the plugin used before 14. Newer ones have new rules that the code does not follow yet.
+    version = '1.0.1'
 }
 
 detekt {
@@ -14,7 +18,10 @@ detekt {
 
 
 android {
-    compileSdk 36
+    // Compose needs 37.1, not only 37.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId "com.nagopy.android.debugassistant"
@@ -45,15 +52,9 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = '17'
-    }
     buildFeatures {
         compose true
         buildConfig true
-    }
-    composeOptions {
-        kotlinCompilerExtensionVersion compose_version
     }
     packagingOptions {
         resources {
