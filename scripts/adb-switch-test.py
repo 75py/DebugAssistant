@@ -68,19 +68,23 @@ def fix_status_bar():
 
 def find(what, matches):
     """The middle of the first thing on the screen that matches."""
-    found = []
+    found, seen = [], set()
 
     def look():
         # The dump writes no file while the screen is still moving. Then try again.
         xml = adb("shell", "f=/data/local/tmp/screen.xml; rm -f $f; uiautomator dump $f > /dev/null 2>&1; cat $f 2> /dev/null; true")
         for node in ET.fromstring(xml).iter("node") if xml.strip() else ():
+            seen.add((node.get("text"), node.get("content-desc")))
             if matches(node):
                 print(f"{what}: {node.attrib}")
                 left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
                 found.append(((left + right) // 2, (top + bottom) // 2))
         return found
 
-    wait(f"{what} on the screen", look, 30)
+    try:
+        wait(f"{what} on the screen", look, 30)
+    except AssertionError as e:
+        raise AssertionError(f"{e}. Seen: {sorted(seen)}")
     return found[0]
 
 
@@ -177,7 +181,8 @@ def test():
     adb("shell", f"cmd statusbar add-tile {APP}/{APP}.ui.tile.AdbTileService")
     adb("shell", "cmd statusbar expand-settings")
     time.sleep(3)
-    tile = find("tile", lambda node: "Adb" in node.get("content-desc", "") and node.get("clickable") == "true")
+    # On Android 17 the tile is an icon without text, and the part with the description is not the clickable one.
+    tile = find("tile", lambda node: node.get("package") == "com.android.systemui" and "Adb" in node.get("content-desc", ""))
     turn_off_and_on(tile, "tile")
 
 
