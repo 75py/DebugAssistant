@@ -39,7 +39,7 @@
 | --- | --- | --- | --- | --- |
 | 12 | 「How to use」をタップする | GitHubにある使い方のページが開く | 自動 | `linksAndLicensesOpen` 02 |
 | 13 | 「Privacy policy」をタップする | プライバシーポリシーのページが開く | 自動 | `linksAndLicensesOpen` 03 |
-| 14 | 「Open source licenses」をタップする | ライセンスの一覧が開く | 自動 | `linksAndLicensesOpen` 01 |
+| 14 | 「Open source licenses」をタップする | ライセンスの一覧が開き、名前をタップすると本文が開く。どちらも、ステータスバーの時計は白 | 自動 | `linksAndLicensesOpen` 01 04 |
 
 ## 端末の状態が変わったとき
 
