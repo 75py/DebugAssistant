@@ -56,6 +56,10 @@ android {
         compose true
         buildConfig true
     }
+    testOptions {
+        // The base class of the tile services does nothing in unit tests, and its tile is null.
+        unitTests.returnDefaultValues = true
+    }
     packagingOptions {
         resources {
             excludes += '/META-INF/{AL2.0,LGPL2.1}'
