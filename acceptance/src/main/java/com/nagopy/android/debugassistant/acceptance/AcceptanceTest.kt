@@ -348,8 +348,11 @@ class AcceptanceTest {
             )
             Thread.sleep(POLL)
         }
-        // Closing can turn the screen off.
-        device.wakeUp()
+        // Closing can turn the screen off, and sometimes only after the display has changed.
+        repeat(4) {
+            Thread.sleep(POLL)
+            device.wakeUp()
+        }
         device.executeShellCommand("wm dismiss-keyguard")
         device.waitForIdle()
     }
