@@ -4,9 +4,12 @@
 # Usage: run-on-emulator.sh <command...>   (needs ANDROID_HOME and KVM)
 set -euo pipefail
 
-# The display service of the 36.1 and 37 images crashes over and over with a software GPU.
-api="${ANDROID_API:-36}"
-if [ "$api" -ge 28 ]; then flavor=google_apis_playstore; else flavor=google_apis; fi
+# Not 37.2, the update of Android 17: its NFC service crashes every few seconds because the emulator has no NFC.
+# That slows the emulator down so much that tests fail now and then.
+api="${ANDROID_API:-37.0}"
+# Since 36.1, the names of the images have a minor version, like 37.0.
+level="${api%.*}"
+if [ "$level" -ge 28 ]; then flavor=google_apis_playstore; else flavor=google_apis; fi
 image="system-images;android-$api;$flavor;x86_64"
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
@@ -16,6 +19,11 @@ mkdir -p "$ANDROID_AVD_HOME"
 
 yes | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null || true
 echo no | "$tools/avdmanager" create avd --force --name acceptance --package "$image" --device pixel_7
+# The avdmanager of the build machine does not know minor versions, and writes "target=android-0". The
+# emulator then takes the image for a very old Android and leaves out graphics features that the image
+# needs. Without them, the display service (surfaceflinger) crashes over and over.
+# https://github.com/actions/runner-images/issues/14484
+sed -i "s/^target=android-0\$/target=android-$api/" "$ANDROID_AVD_HOME/acceptance.ini"
 # Displays and hinge of a Pixel 9 Pro Fold. The avdmanager of the build machine does not know it.
 config="$ANDROID_AVD_HOME/acceptance.avd/config.ini"
 # The emulator adds the cover display only for this device name.
@@ -37,7 +45,7 @@ hw.sensor.hinge.areas=1038-0-0-2152
 hw.sensor.hinge.fold_to_displayRegion.0.1_at_posture=1
 hw.sensor.hinge_angles_posture_definitions=0-30, 30-150, 150-180
 hw.sensor.posture_list=1, 2, 3'
-if [ "$api" = 36 ]; then
+if [ "$level" -ge 36 ]; then
   grep -vFf <(sed 's/=.*/=/' <<< "$foldable") "$config" > "$config.new" || true
   echo "$foldable" >> "$config.new"
   mv "$config.new" "$config"
