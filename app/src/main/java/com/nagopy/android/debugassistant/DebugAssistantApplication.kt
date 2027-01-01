@@ -17,5 +17,7 @@ class DebugAssistantApplication : Application() {
             androidContext(this@DebugAssistantApplication)
             modules(appModule, uiModule, domainModule, repositoryModule)
         }
+
+        registerActivityLifecycleCallbacks(LicenseStatusBar)
     }
 }
