@@ -99,6 +99,11 @@ metadata/ja-JP/changelogs/<versionCode>.txt
 metadata/en-US/changelogs/<versionCode>.txt
 ```
 
+## Store listing
+
+`metadata/<language>/` also holds the Google Play page: the title, the descriptions and the images, in the
+layout of fastlane. Edit the files there, not in Play Console, so that they do not drift apart.
+
 ## No network access
 
 Debug Assistant must not have the `INTERNET` permission, so it cannot connect to the network by itself.
