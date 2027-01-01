@@ -1,0 +1,9 @@
+# Features
+- Proxy toggle in quick settings
+- Adb toggle in quick settings
+
+# Required
+adb command
+
+# Setup
+see https://github.com/75py/DebugAssistant#install
