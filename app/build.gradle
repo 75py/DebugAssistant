@@ -6,6 +6,11 @@ plugins {
     id 'io.gitlab.arturbosch.detekt'
 }
 
+ktlint {
+    // The version that the plugin used before 14. Newer ones have new rules that the code does not follow yet.
+    version = '1.0.1'
+}
+
 detekt {
     buildUponDefaultConfig = true
     config = files("$projectDir/../detekt.yml")
