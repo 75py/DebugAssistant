@@ -151,12 +151,25 @@ def unfold():
     time.sleep(3)
 
 
+def close_tip():
+    """On a large screen, Android 17 explains desktop windows when the first app opens. The first tap only closes that."""
+    def shown():
+        return "Desktop Windowing Education" in adb("shell", "dumpsys window windows")
+    try:
+        wait("tip of Android", shown, 20)
+    except AssertionError:
+        return  # Android shows it only once.
+    tap((1500, 1800))  # Nothing of the app is here.
+    wait("tip of Android closed", lambda: not shown(), 20)
+
+
 def test():
     unfold()
     apk = next((root / "app/build/outputs/apk/acceptance").glob("*.apk"))
     adb("install", "-r", str(apk))
     adb("shell", f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS")
     adb("shell", f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+    close_tip()
     turn_off_and_on(find("switch", lambda node: node.get("text") == "Adb"), "app")
     adb("shell", f"cmd statusbar add-tile {APP}/{APP}.ui.tile.AdbTileService")
     adb("shell", "cmd statusbar expand-settings")
