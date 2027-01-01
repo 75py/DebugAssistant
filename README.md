@@ -107,8 +107,9 @@ layout of fastlane. Edit the files there, not in Play Console, so that they do n
 ## No network access
 
 Debug Assistant must not have the `INTERNET` permission, so it cannot connect to the network by itself.
-Libraries can add the permission without anyone noticing, so the acceptance tests run
-`scripts/check-no-internet.sh` on the release build and fail when it is there.
+Libraries can add the permission without anyone noticing, so the acceptance tests look at the permissions
+of the release build and fail when it is there (`apk` in `.github/workflows/acceptance.yml`, done by
+[android-acceptance](https://github.com/75py/android-acceptance)).
 Only the separate test app in `acceptance/` has it, to fold the emulator. That app is never published.
 
 ## Age signal (California)
