@@ -24,7 +24,9 @@ class AdbTileService : TileService() {
     private val keyguardManager: KeyguardManager by inject()
 
     private fun refresh() {
-        qsTile.state =
+        // Android can start listening before it hands over the tile, so this can be null.
+        val tile: Tile = qsTile ?: return
+        tile.state =
             if (getPermissionStatusUseCase.isPermissionGranted(Manifest.permission.WRITE_SECURE_SETTINGS)) {
                 if (getAdbStatusUseCase.isAdbEnabled()) {
                     Tile.STATE_ACTIVE
@@ -34,7 +36,7 @@ class AdbTileService : TileService() {
             } else {
                 Tile.STATE_UNAVAILABLE
             }
-        qsTile.updateTile()
+        tile.updateTile()
     }
 
     override fun onStartListening() {
@@ -54,7 +56,7 @@ class AdbTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        when (qsTile.state) {
+        when (qsTile?.state) {
             Tile.STATE_ACTIVE -> {
                 disableAdbUseCase.disableAdb()
             }
