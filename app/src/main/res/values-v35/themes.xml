@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-
-    <!-- The status bar is transparent from Android 15, so it needs dark icons on the light window. -->
-    <style name="Theme.DebugAssistant.Licenses" parent="Theme.AppCompat.Light.DarkActionBar">
-        <item name="colorPrimary">@color/purple_500</item>
-        <item name="android:windowLightStatusBar">true</item>
-    </style>
-</resources>
