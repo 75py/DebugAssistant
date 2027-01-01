@@ -1,7 +1,9 @@
 package com.nagopy.android.debugassistant.ui.tile
 
+import android.app.KeyguardManager
 import android.content.ContentResolver
 import android.service.quicksettings.TileService
+import com.nagopy.android.debugassistant.domain.model.ProxyInfo
 import com.nagopy.android.debugassistant.domain.usecase.DisableAdbUseCase
 import com.nagopy.android.debugassistant.domain.usecase.DisableProxyUseCase
 import com.nagopy.android.debugassistant.domain.usecase.EnableAdbUseCase
@@ -30,6 +32,9 @@ class MissingTileTest {
     private val enableProxy: EnableProxyUseCase = mockk(relaxed = true)
     private val disableProxy: DisableProxyUseCase = mockk(relaxed = true)
 
+    private val adbStatus: GetAdbStatusUseCase = mockk()
+    private val proxyStatus: GetProxyStatusUseCase = mockk()
+
     @Before
     fun setUp() {
         startKoin {
@@ -39,10 +44,13 @@ class MissingTileTest {
                     single { disableAdb }
                     single { enableProxy }
                     single { disableProxy }
-                    single<GetAdbStatusUseCase> { mockk(relaxed = true) }
-                    single<GetProxyStatusUseCase> { mockk(relaxed = true) }
-                    single<GetPermissionStatusUseCase> { mockk(relaxed = true) }
-                    single<GetUserProxyInfoUseCase> { mockk(relaxed = true) }
+                    single { adbStatus }
+                    single { proxyStatus }
+                    single<GetPermissionStatusUseCase> { mockk { every { isPermissionGranted(any()) } returns true } }
+                    single<GetUserProxyInfoUseCase> {
+                        mockk { every { getUserProxyInfo() } returns ProxyInfo("10.0.2.2", "8080") }
+                    }
+                    single<KeyguardManager> { mockk { every { isKeyguardLocked } returns false } }
                 }
             )
         }
@@ -55,20 +63,28 @@ class MissingTileTest {
     fun adbTileStartsListening() = withoutTile(AdbTileService()).onStartListening()
 
     @Test
-    fun adbTileIgnoresAClick() {
+    fun adbTileTurnsAdbOnAndOff() {
+        every { adbStatus.isAdbEnabled() } returns false
         withoutTile(AdbTileService()).onClick()
-        verify(exactly = 0) { enableAdb.enableAdb() }
-        verify(exactly = 0) { disableAdb.disableAdb() }
+        verify(exactly = 1) { enableAdb.enableAdb() }
+
+        every { adbStatus.isAdbEnabled() } returns true
+        withoutTile(AdbTileService()).onClick()
+        verify(exactly = 1) { disableAdb.disableAdb() }
     }
 
     @Test
     fun proxyTileStartsListening() = withoutTile(ProxyTileService()).onStartListening()
 
     @Test
-    fun proxyTileIgnoresAClick() {
+    fun proxyTileTurnsTheProxyOnAndOff() {
+        every { proxyStatus.isProxyEnabled() } returns false
         withoutTile(ProxyTileService()).onClick()
-        verify(exactly = 0) { enableProxy.enableProxy(any(), any()) }
-        verify(exactly = 0) { disableProxy.disableProxy() }
+        verify(exactly = 1) { enableProxy.enableProxy("10.0.2.2", "8080") }
+
+        every { proxyStatus.isProxyEnabled() } returns true
+        withoutTile(ProxyTileService()).onClick()
+        verify(exactly = 1) { disableProxy.disableProxy() }
     }
 
     private fun withoutTile(service: TileService): TileService {

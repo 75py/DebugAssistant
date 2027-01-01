@@ -25,21 +25,23 @@ class ProxyTileService : TileService() {
     private val getUserProxyInfoUseCase: GetUserProxyInfoUseCase by inject()
     private val keyguardManager: KeyguardManager by inject()
 
-    private fun refresh() {
-        // Android can start listening before it hands over the tile, so this can be null.
-        val tile: Tile = qsTile ?: return
-        tile.state =
-            if (getPermissionStatusUseCase.isPermissionGranted(Manifest.permission.WRITE_SECURE_SETTINGS) &&
-                getUserProxyInfoUseCase.getUserProxyInfo().isAvailable()
-            ) {
-                if (getProxyStatusUseCase.isProxyEnabled()) {
-                    Tile.STATE_ACTIVE
-                } else {
-                    Tile.STATE_INACTIVE
-                }
+    private fun currentState(): Int =
+        if (getPermissionStatusUseCase.isPermissionGranted(Manifest.permission.WRITE_SECURE_SETTINGS) &&
+            getUserProxyInfoUseCase.getUserProxyInfo().isAvailable()
+        ) {
+            if (getProxyStatusUseCase.isProxyEnabled()) {
+                Tile.STATE_ACTIVE
             } else {
-                Tile.STATE_UNAVAILABLE
+                Tile.STATE_INACTIVE
             }
+        } else {
+            Tile.STATE_UNAVAILABLE
+        }
+
+    private fun refresh() {
+        // Android can call this service before it hands over the tile, so this can be null.
+        val tile: Tile = qsTile ?: return
+        tile.state = currentState()
         tile.updateTile()
     }
 
@@ -60,7 +62,8 @@ class ProxyTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        when (qsTile?.state) {
+        // Not the state of the tile, which can be missing even now.
+        when (currentState()) {
             Tile.STATE_ACTIVE -> {
                 disableProxyUseCase.disableProxy()
             }
