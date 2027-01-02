@@ -89,6 +89,22 @@ passing run on `main`. A change on a screen does not fail the run.
 If you change a screen or a feature, change its test and CHECKLIST.md in the same pull request. Not covered: real
 devices and a real age signal response.
 
+## Guardrails
+
+[Guardrails](.github/workflows/guardrails.yml) checks every pull request for things that a review can miss.
+It runs once a week as well, because vulnerabilities are also found in libraries that did not change.
+
+| It fails when | What to do |
+| --- | --- |
+| The permissions, or the screens and services of the release build, differ from [release-manifest.xml](app/release-manifest.xml) | If that is intended, build with `./gradlew :app:assembleRelease`, then run `scripts/check-release-manifest.sh --update` |
+| The app contains a library or a version that is not in [gradle.lockfile](app/gradle.lockfile) | If that is intended, run `./gradlew :app:dependencies --configuration releaseRuntimeClasspath --write-locks` |
+| A library of the app has a [known vulnerability](https://osv.dev) | Update the library |
+| Android lint finds a security problem in the code | Fix the code |
+| [zizmor](https://docs.zizmor.sh/audits/) finds a risky setting in GitHub Actions or Dependabot | Fix the setting |
+
+Commit the updated file with the change that needs it, and say in the pull request why it changed.
+The checks do not look at the tools that build the app, such as Gradle plugins.
+
 ## Release notes
 
 Every pull request that raises `versionCode` adds the Google Play release notes for that version,
