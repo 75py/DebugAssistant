@@ -1,0 +1,35 @@
+[
+ {
+  "id": "proxy-lost",
+  "what": "保存先のファイル名が変わり、更新すると入力したプロキシが消える",
+  "expect": [
+   "proxyPermissionAndTilesStay"
+  ],
+  "edits": [
+   [
+    "data/repository/src/main/java/com/nagopy/android/debugassistant/data/repository/impl/UserPreferencesRepositoryImpl.kt",
+    "\"secret_shared_prefs\"",
+    "\"prefs\""
+   ]
+  ]
+ },
+ {
+  "id": "tile-lost",
+  "what": "「Adb」タイルのクラス名が変わり、置いていたタイルが更新すると消える",
+  "expect": [
+   "proxyPermissionAndTilesStay"
+  ],
+  "edits": [
+   [
+    "app/src/main/AndroidManifest.xml",
+    "\".ui.tile.AdbTileService\"",
+    "\".ui.tile.AdbSwitchTileService\""
+   ],
+   [
+    "app/src/main/java/com/nagopy/android/debugassistant/ui/tile/AdbTileService.kt",
+    "class AdbTileService",
+    "class AdbSwitchTileService"
+   ]
+  ]
+ }
+]
