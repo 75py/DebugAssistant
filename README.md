@@ -114,13 +114,19 @@ It runs once a week as well, because vulnerabilities are also found in libraries
 | --- | --- |
 | The permissions, or the screens and services of the release build, differ from [release-manifest.xml](app/release-manifest.xml) | If that is intended, build with `./gradlew :app:assembleRelease`, then run `scripts/check-release-manifest.sh --update` |
 | The app contains a library or a version that is not in [gradle.lockfile](app/gradle.lockfile) | If that is intended, run `./gradlew :app:dependencies --configuration releaseRuntimeClasspath --write-locks` |
+| A library, or a tool that builds the app, is not signed with a key in [verification-metadata.xml](gradle/verification-metadata.xml), or is not the recorded file | Find out why first. If it comes with an update, compare the file or the key with a second source, such as the [AndroidX source tree](https://android.googlesource.com/platform/prebuilts/androidx/internal/), and record it with that source |
 | A library of the app has a [known vulnerability](https://osv.dev) | Update the library |
 | Android lint finds a security problem in the code | Fix the code |
 | Gradle itself, or the file that starts it, is not the one that Gradle published | Update Gradle with `./gradlew wrapper --gradle-version <version> --gradle-distribution-sha256-sum <checksum>`, and take the checksum from [the list by Gradle](https://gradle.org/release-checksums/) |
 | [zizmor](https://docs.zizmor.sh/audits/) finds a risky setting in GitHub Actions or Dependabot | Fix the setting |
 
 Commit the updated file with the change that needs it, and say in the pull request why it changed.
-The checks do not look at the tools that build the app, such as Gradle plugins.
+Only the signature or the checksum is checked for the tools that build the app, such as Gradle plugins. Known
+vulnerabilities in them are not.
+
+`verification-metadata.xml` covers the files that run (jar and aar), not their descriptions (pom and module). Gradle can
+write new entries with `--write-verification-metadata pgp,sha256 --export-keys`, but it records whatever it downloaded.
+Dependabot does not update this file, so its pull requests can fail until the new files are checked and recorded.
 
 ## Release notes
 
