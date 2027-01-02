@@ -16,6 +16,11 @@ detekt {
     config = files("$projectDir/../detekt.yml")
 }
 
+// Records every library that reaches the published app, also the ones that other libraries bring in.
+// A build with a library or a version that is not in gradle.lockfile fails. README.md says how to update it.
+configurations.matching { it.name == 'releaseRuntimeClasspath' }.configureEach {
+    resolutionStrategy.activateDependencyLocking()
+}
 
 android {
     // Compose needs 37.1, not only 37.
@@ -65,6 +70,11 @@ android {
             excludes += '/META-INF/{AL2.0,LGPL2.1}'
         }
     }
+    lint {
+        // Also checks the code of the other modules.
+        checkDependencies true
+        lintConfig file('lint.xml')
+    }
     namespace 'com.nagopy.android.debugassistant'
     testNamespace 'com.nagopy.android.debugassistant.androidtest'
 }
@@ -103,4 +113,7 @@ dependencies {
     implementation 'com.google.android.play:age-signals:0.0.6'
     implementation 'com.google.android.gms:play-services-oss-licenses:17.3.0'
     implementation "androidx.appcompat:appcompat:1.8.0"
+
+    // More security checks for Android lint, by Google. Nothing of it reaches the app.
+    lintChecks 'com.android.security.lint:lint:1.0.4'
 }
