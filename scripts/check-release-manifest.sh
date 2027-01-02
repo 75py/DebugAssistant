@@ -15,7 +15,7 @@ current=app/build/release-manifest.xml
 # resources, which change with every new text or icon.
 "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$apk" |
     sed -E -e '/android:version(Code|Name)=|android:compileSdkVersion(Codename)?=/d' \
-        -e 's/ ?platformBuildVersion(Code|Name)="[^"]*"//' -e 's/@ref\/0x7f[0-9a-f]+/@ref/' \
+        -e 's/ ?platformBuildVersion(Code|Name)="[^"]*"//' -e 's/@ref\/0x[0-9a-f]+/@ref/' \
         -e '/^[[:space:]]*$/d' > "$current"
 
 # An empty or broken answer must not pass, nor become the record.
