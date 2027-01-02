@@ -14,6 +14,10 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # From 17.4.0 it brings Material 3 for a new screen that this app doesn't use, and the app grows by 80%.
+      - dependency-name: com.google.android.gms:play-services-oss-licenses
+        versions: ["[17.4.0,)"]
     groups:
       libraries:
         patterns: ["*"]

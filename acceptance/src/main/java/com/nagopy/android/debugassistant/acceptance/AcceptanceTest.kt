@@ -1,6 +1,8 @@
 package com.nagopy.android.debugassistant.acceptance
 
 import android.content.Intent
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.os.Build
 import android.os.LocaleList
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -216,7 +218,7 @@ class AcceptanceTest {
         scrollTo("Open source licenses")
         tap(By.text("Open source licenses"))
         find(By.textContains("Activity"))
-        screenshot("licenses")
+        assertStatusBarIsWhite(screenshot("licenses"))
         device.pressBack()
         catchLinks()
         for ((link, address) in listOf("How to use" to HOW_TO_USE, "Privacy policy" to PRIVACY_POLICY)) {
@@ -226,6 +228,21 @@ class AcceptanceTest {
             screenshot(link.replace(' ', '-'))
             device.pressBack()
         }
+        scrollTo("Open source licenses")
+        tap(By.text("Open source licenses"))
+        tap(By.text("Activity"))
+        find(By.textContains("www.apache.org"))
+        assertStatusBarIsWhite(screenshot("license-text"))
+    }
+
+    /** Dark icons are hard to read on the purple that continues behind the status bar. */
+    private fun assertStatusBarIsWhite(screenshot: File) {
+        val picture = BitmapFactory.decodeFile(screenshot.path)
+        // The clock is in the left quarter. The purple itself is much darker than this limit.
+        val brightest = (0 until picture.width / 4).maxOf { x ->
+            (0 until STATUS_BAR_HEIGHT).maxOf { y -> Color.luminance(picture.getPixel(x, y)) }
+        }
+        assertTrue("The clock in the status bar is not white: $brightest", brightest > 0.8f)
     }
 
     @OldestAndroid
@@ -348,8 +365,11 @@ class AcceptanceTest {
             )
             Thread.sleep(POLL)
         }
-        // Closing can turn the screen off.
-        device.wakeUp()
+        // Closing can turn the screen off, and sometimes only after the display has changed.
+        repeat(4) {
+            Thread.sleep(POLL)
+            device.wakeUp()
+        }
         device.executeShellCommand("wm dismiss-keyguard")
         device.waitForIdle()
     }
@@ -391,13 +411,14 @@ class AcceptanceTest {
         return found!!
     }
 
-    private fun screenshot(step: String) {
+    private fun screenshot(step: String): File {
         // The same status bar each time, so that the screenshots of two runs can be compared.
         for (demo in STATUS_BAR) device.executeShellCommand("am broadcast -a com.android.systemui.demo -e command $demo")
         device.waitForIdle()
         Thread.sleep(SETTLE) // Rotation, switches and tiles are drawn a little later.
         val file = output("%02d-%s.png".format(++shots, step))
         assertTrue("No screenshot: $step", device.takeScreenshot(file, 0.5f, 90) && file.length() > 0)
+        return file
     }
 
     /** Gradle copies this directory to acceptance/build/outputs. */
@@ -426,6 +447,9 @@ class AcceptanceTest {
             "notifications -e visible false",
         )
         const val POLL = 500L
+
+        /** In the screenshots, which have half the size. */
+        const val STATUS_BAR_HEIGHT = 76
     }
 }
 
