@@ -1,0 +1,41 @@
+// Tests of an update: use the version that is on Google Play now, install the new one over it, and look what is left.
+// Both are the "acceptance" build type of :app, which is the release build signed with the debug key, a key for tests.
+// See "Tests of an update" in README.md. The tests of a fresh install are in acceptance/.
+plugins {
+    id 'com.android.test'
+}
+
+android {
+    namespace = "com.nagopy.android.debugassistant.update"
+    compileSdk = 37
+    defaultConfig {
+        minSdk = 28
+        targetSdk = 36
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    buildTypes {
+        acceptance {
+            signingConfig = signingConfigs.debug
+            matchingFallbacks = ['release']
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    targetProjectPath = ":app"
+    // Run the tests in their own process, so the app under test is untouched.
+    experimentalProperties["android.experimental.self-instrumenting"] = true
+}
+
+androidComponents {
+    beforeVariants(selector().all()) {
+        it.enable = it.buildType == "acceptance"
+    }
+}
+
+dependencies {
+    implementation 'androidx.test:runner:1.7.0'
+    implementation 'androidx.test.ext:junit:1.3.0'
+    implementation 'androidx.test.uiautomator:uiautomator:2.4.1'
+}
