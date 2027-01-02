@@ -50,8 +50,22 @@
   "edits": [
    [
     "app/src/main/java/com/nagopy/android/debugassistant/ui/tile/ProxyTileService.kt",
-    " &&\n                getUserProxyInfoUseCase.getUserProxyInfo().isAvailable()\n            ",
-    " ||\n                getUserProxyInfoUseCase.getUserProxyInfo().isAvailable()\n            "
+    "WRITE_SECURE_SETTINGS) &&\n",
+    "WRITE_SECURE_SETTINGS) ||\n"
+   ]
+  ]
+ },
+ {
+  "id": "tile-looks-usable",
+  "what": "使えないときも、タイルが使える色で出る",
+  "expect": [
+   "tileDoesNothingBeforeTheSetup"
+  ],
+  "edits": [
+   [
+    "app/src/main/java/com/nagopy/android/debugassistant/ui/tile/ProxyTileService.kt",
+    "        tile.state = currentState()\n",
+    "        tile.state = currentState().coerceAtLeast(Tile.STATE_INACTIVE)\n"
    ]
   ]
  },
@@ -128,6 +142,20 @@
   ]
  },
  {
+  "id": "app-ignores-tile-while-open",
+  "what": "アプリを開いたままタイルで切り替えると、アプリの表示が古いまま",
+  "expect": [
+   "tileTurnsProxyOnAndOff"
+  ],
+  "edits": [
+   [
+    "app/src/main/java/com/nagopy/android/debugassistant/ui/main/MainActivity.kt",
+    "        override fun onChange(selfChange: Boolean) {\n            mainViewModel.updateStatus()\n",
+    "        override fun onChange(selfChange: Boolean) {\n"
+   ]
+  ]
+ },
+ {
   "id": "wrong-link",
   "what": "使い方のリンクが違うページを開く",
   "expect": [
@@ -138,6 +166,20 @@
     "app/src/main/java/com/nagopy/android/debugassistant/ui/main/MainViewModel.kt",
     "https://github.com/75py/DebugAssistant#install",
     "https://github.com/75py/DebugAssistant"
+   ]
+  ]
+ },
+ {
+  "id": "dark-clock-on-licenses",
+  "what": "ライセンスの画面で、ステータスバーの時計が紫の上に黒で出る",
+  "expect": [
+   "linksAndLicensesOpen"
+  ],
+  "edits": [
+   [
+    "app/src/main/java/com/nagopy/android/debugassistant/LicenseStatusBar.kt",
+    "isAppearanceLightStatusBars = false",
+    "isAppearanceLightStatusBars = true"
    ]
   ]
  },

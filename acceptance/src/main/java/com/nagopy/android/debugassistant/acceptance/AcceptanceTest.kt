@@ -1,6 +1,7 @@
 package com.nagopy.android.debugassistant.acceptance
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.os.Build
@@ -104,14 +105,30 @@ class AcceptanceTest {
     @Test
     fun tileDoesNothingBeforeTheSetup() {
         showProxyTile()
+        val withoutPermission = tileBrightness()
         tap(PROXY_TILE)
         screenshot("no-permission")
         device.executeShellCommand("cmd statusbar collapse")
         grantPermission()
         openTiles()
+        val withoutProxy = tileBrightness()
         tap(PROXY_TILE)
         screenshot("no-proxy-entered")
         assertProxy("null")
+        device.executeShellCommand("cmd statusbar collapse")
+
+        // Android shows a tile that cannot be used in a darker color.
+        openApp()
+        enterProxy()
+        openTiles()
+        val usable = tileBrightness()
+        screenshot("ready")
+        for (unusable in listOf(withoutPermission, withoutProxy)) {
+            assertTrue(
+                "The tile looks usable: $withoutPermission without permission, $withoutProxy without proxy, $usable with both",
+                usable - unusable > 30,
+            )
+        }
     }
 
     @Test
@@ -210,6 +227,15 @@ class AcceptanceTest {
         device.executeShellCommand("cmd statusbar add-tile $APP/$APP.ui.tile.ProxyTileService")
         openTiles()
         find(PROXY_TILE)
+    }
+
+    /** How bright the tile is drawn on average, from 0 to 255. */
+    private fun tileBrightness(): Int {
+        val tile = find(PROXY_TILE).visibleBounds
+        val screen = instrumentation.uiAutomation.takeScreenshot()!!.copy(Bitmap.Config.ARGB_8888, false)
+        val pixels = IntArray(tile.width() * tile.height())
+        screen.getPixels(pixels, 0, tile.width(), tile.left, tile.top, tile.width(), tile.height())
+        return pixels.map { (Color.red(it) + Color.green(it) + Color.blue(it)) / 3 }.average().toInt()
     }
 
     @Test
