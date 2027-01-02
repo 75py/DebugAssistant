@@ -24,7 +24,7 @@
 | 6 | アプリを終了して、もう一度開く | 入力したホストとポートが残っている | 自動 | `appTurnsProxyOnAndOffAndKeepsTheInput` 03 |
 | 7 | クイック設定の「Proxy」タイルをタップする | プロキシのオンとオフが切り替わる | 自動 | `tileTurnsProxyOnAndOff` 02 04 |
 | 8 | アプリを開いたままタイルで切り替える。ホーム画面へ移ってからアプリに戻る | どちらでも、アプリの表示も切り替わっている | 自動 | `tileTurnsProxyOnAndOff` 03 |
-| 9 | 許可を与える前や、ホストとポートを入力する前に、タイルをタップする | 何も変わらない | 自動 | `tileDoesNothingBeforeTheSetup` 01 02 |
+| 9 | 許可を与える前や、ホストとポートを入力する前に、タイルをタップする | タイルは使えないことがわかる暗い色で、何も変わらない | 自動 | `tileDoesNothingBeforeTheSetup` 01 02 03 |
 
 ## ADB
 
